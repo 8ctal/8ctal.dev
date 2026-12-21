@@ -4,7 +4,7 @@ import { useLanguage } from "../context/Language";
 
 /**
  * Collapsed-by-default skill/stack chip list behind a "Ver skills" toggle —
- * shared by Certifications and the Experience timeline, so the chip wall
+ * used by Certifications, so the chip wall
  * doesn't compete with the summary/description text for attention by
  * default. Chips themselves are unchanged (same bg-black-200/text-white-50/
  * rounded-full look used everywhere else in the site). `label` is the

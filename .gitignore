@@ -35,3 +35,8 @@ dist-ssr
 # Reference component snippets pasted in for porting into real
 # components — scratch material, not part of the shipped site
 ref_components/
+
+# Raw screen recordings the project previews are cut from. They show private
+# data (emails, employee names, a phone's home screen) and anything under
+# public/ gets deployed, so only the trimmed cuts in public/videos/ ship.
+public/projects_previews/

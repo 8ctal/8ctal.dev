@@ -31,7 +31,9 @@ import useInView from "../../../hooks/useInView";
 // — zero GPU context, zero per-frame cost, same visual at a glance.
 const MOBILE_IMAGE_SRC = "/images/hero-blackhole-mobile.jpg";
 
-const HeroExperience = () => {
+// `driveRef` hands the camera to the scroll stage (components/orbit/
+// HeroStage.tsx); `paused` holds the gas still for reduced motion.
+const HeroExperience = ({ driveRef, paused = false }) => {
     const isMobile = useMediaQuery({ query: "(max-width: 768px)" });
 
     // Neither scene was ever unmounted on scroll before, so its render loop
@@ -65,7 +67,7 @@ const HeroExperience = () => {
                 only to cut quality for the mobile case, which no longer
                 renders this at all, so the component's own (desktop-tuned)
                 defaults apply unconditionally here. */}
-            {isVisible && <BlackHoleHeroSection />}
+            {isVisible && <BlackHoleHeroSection driveRef={driveRef} paused={paused} />}
         </div>
     );
 };

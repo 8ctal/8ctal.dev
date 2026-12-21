@@ -6,8 +6,7 @@ import { useMediaQuery } from "react-responsive";
 
 import { useLanguage } from "../context/Language";
 import TitleHeader from "../components/TitleHeader";
-import CertificationScrollStack from "../components/CertificationScrollStack";
-import CertificationGallery from "../components/CertificationGallery";
+import CertificationGrid from "../components/CertificationGrid";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -15,12 +14,10 @@ const ALL_TECH = "all";
 
 const Certifications = () => {
     const { certifications, t } = useLanguage();
-    // Same breakpoint CardStack.jsx and CertificationCard's callers use
-    // elsewhere for this split — below it, ref_components/
-    // scrollable_card_stack (a vertical, scroll/swipe-driven deck); at or
-    // above it, ref_components/expandable_gallery (a scattered preview
-    // that expands into a full-width grid), since it makes better use of
-    // the extra screen space than a single-card carousel would.
+    // CertificationGrid (a light grid of logos) on every screen size; it
+    // replaced CertificationScrollStack's stacked cards on phones and
+    // CertificationGallery on desktop. Below this breakpoint a tile opens a
+    // bottom sheet, above it the tile grows into a centred panel.
     const isMobile = useMediaQuery({ query: "(max-width: 768px)" });
     const [activeTech, setActiveTech] = useState(ALL_TECH);
 
@@ -71,11 +68,13 @@ const Certifications = () => {
                     one other tag isn't a real choice yet, but this grows on
                     its own as more certifications (and tags) get added. */}
                 {technologies.length > 1 && (
-                    <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
+                    // On phones the chips scroll sideways in one row instead
+                    // of wrapping into three rows above a two-row grid.
+                    <div className="cert-filter mt-10 flex items-center gap-2 md:flex-wrap md:justify-center">
                         <button
                             type="button"
                             onClick={() => setActiveTech(ALL_TECH)}
-                            className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${
+                            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${
                                 activeTech === ALL_TECH
                                     ? "glass-panel text-white"
                                     : "text-blue-50 hover:text-white-50"
@@ -88,7 +87,7 @@ const Certifications = () => {
                                 key={tech}
                                 type="button"
                                 onClick={() => setActiveTech(tech)}
-                                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${
+                                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${
                                     activeTech === tech
                                         ? "glass-panel text-white"
                                         : "text-blue-50 hover:text-white-50"
@@ -100,12 +99,12 @@ const Certifications = () => {
                     </div>
                 )}
 
-                <div className="cert-stack mt-16">
-                    {isMobile ? (
-                        <CertificationScrollStack items={filtered} />
-                    ) : (
-                        <CertificationGallery items={filtered} />
-                    )}
+                <div className="cert-stack mt-10 md:mt-16">
+                    <CertificationGrid
+                        items={filtered}
+                        labels={t.certificationGrid}
+                        variant={isMobile ? "sheet" : "expand"}
+                    />
                 </div>
             </div>
         </section>

@@ -40,6 +40,9 @@ export const ui = {
       sub: "Mi trayectoria a lo largo de los años",
       logoAlt: (company) => `Logo de ${company}`,
     },
+    timeline: {
+      details: (title, company) => `Ver detalles de ${title} en ${company}`,
+    },
     skills: {
       show: (label) => `Ver ${label}`,
       hide: (label) => `Ocultar ${label}`,
@@ -54,6 +57,15 @@ export const ui = {
       filterAll: "Todas",
       explore: "Explorar certificaciones",
       goBack: "Volver",
+    },
+    certificationGrid: {
+      list: "Certificaciones",
+      open: (title) => `Ver detalles de ${title}`,
+      close: "Cerrar detalles",
+      issued: "Emitida",
+      credential: "ID de credencial",
+      skills: "Habilidades certificadas",
+      verify: "Verificar certificación",
     },
     techStack: {
       title: "Habilidades clave y tecnologías",
@@ -96,12 +108,33 @@ export const ui = {
     cv: {
       download: "Descargar CV",
     },
+    heroPhone: {
+      hint: "Desliza hacia arriba para entrar",
+      // Lensed stills of the slider words and the giant word, this language only.
+      words: "/images/hero/words/es",
+    },
+    orbit: {
+      region: "Proyectos en órbita",
+      word: "Proyectos",
+      hint: "Desplázate para entrar",
+      skip: "Saltar proyectos",
+      previous: "Proyecto anterior",
+      next: "Siguiente proyecto",
+      goTo: (title) => `Ir a ${title}`,
+    },
     carousel: {
       region: "Carrusel de capturas de la app",
       previous: "Imagen anterior",
       next: "Siguiente imagen",
       pause: "Pausar",
       resume: "Reanudar",
+    },
+    phoneCarousel: {
+      region: "Aplicaciones móviles interactivas",
+      hint: "Pruébala: es interactiva",
+      previous: "App anterior",
+      next: "App siguiente",
+      goTo: (title) => `Ver ${title}`,
     },
     cardStack: {
       goTo: (title) => `Ir a ${title}`,
@@ -111,6 +144,15 @@ export const ui = {
     projectModal: {
       close: "Cerrar detalles del proyecto",
       viewLive: "Ver proyecto en vivo",
+    },
+    livePreview: {
+      badge: "Vista previa · grabación",
+      play: "Reproducir",
+      pause: "Pausar",
+      seek: "Posición de la grabación",
+      enterFullscreen: "Pantalla completa",
+      exitFullscreen: "Salir de pantalla completa",
+      video: (title) => `Grabación de pantalla de ${title}`,
     },
     boot: {
       statuses: ["inicializando interfaz", "cargando modelo 3d", "calibrando la cámara", "abriendo el portafolio"],
@@ -154,6 +196,9 @@ export const ui = {
       sub: "My journey over the years",
       logoAlt: (company) => `${company} logo`,
     },
+    timeline: {
+      details: (title, company) => `Show details for ${title} at ${company}`,
+    },
     skills: {
       show: (label) => `Show ${label}`,
       hide: (label) => `Hide ${label}`,
@@ -168,6 +213,15 @@ export const ui = {
       filterAll: "All",
       explore: "Explore certifications",
       goBack: "Go back",
+    },
+    certificationGrid: {
+      list: "Certifications",
+      open: (title) => `View details for ${title}`,
+      close: "Close details",
+      issued: "Issued",
+      credential: "Credential ID",
+      skills: "Certified skills",
+      verify: "Verify certification",
     },
     techStack: {
       title: "Key skills & technologies",
@@ -210,12 +264,32 @@ export const ui = {
     cv: {
       download: "Download CV",
     },
+    heroPhone: {
+      hint: "Swipe up to fall in",
+      words: "/images/hero/words/en",
+    },
+    orbit: {
+      region: "Projects in orbit",
+      word: "Projects",
+      hint: "Scroll to fall in",
+      skip: "Skip projects",
+      previous: "Previous project",
+      next: "Next project",
+      goTo: (title) => `Go to ${title}`,
+    },
     carousel: {
       region: "App screenshot carousel",
       previous: "Previous image",
       next: "Next image",
       pause: "Pause",
       resume: "Resume",
+    },
+    phoneCarousel: {
+      region: "Interactive mobile apps",
+      hint: "Try it, it is interactive",
+      previous: "Previous app",
+      next: "Next app",
+      goTo: (title) => `View ${title}`,
     },
     cardStack: {
       goTo: (title) => `Go to ${title}`,
@@ -225,6 +299,15 @@ export const ui = {
     projectModal: {
       close: "Close project details",
       viewLive: "View live project",
+    },
+    livePreview: {
+      badge: "Live preview · recorded",
+      play: "Play",
+      pause: "Pause",
+      seek: "Recording position",
+      enterFullscreen: "Full screen",
+      exitFullscreen: "Exit full screen",
+      video: (title) => `Screen recording of ${title}`,
     },
     boot: {
       statuses: ["initializing interface", "loading 3d model", "calibrating the camera", "opening the portfolio"],

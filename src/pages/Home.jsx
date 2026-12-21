@@ -16,6 +16,8 @@ import Testimonials from "../sections/Testimonials";
 // page's own section flow only renders on "/".
 const Home = () => (
     <>
+        {/* Hero and the project orbit are one continuous stage, and it owns
+            the #work anchor; ShowcaseSection below keeps the mobile apps. */}
         <Hero />
         <StatsShowcase />
         <ShowcaseSection />

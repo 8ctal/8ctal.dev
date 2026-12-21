@@ -1,0 +1,149 @@
+/* Fake-3D tech tiles floating around the front orbit card. Three nested
+   layers per tile so each motion owns one transform: .tf-slot places it and
+   runs the emerge/tuck transition, .tf-par takes the pointer parallax (written
+   from JS), .tf-bob and .tf-sway run the idle float on two different periods
+   so the path never visibly loops. Only transform and opacity ever change. */
+
+.tf-root {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+.tf-slot {
+    position: absolute;
+    width: var(--tf-size);
+    height: var(--tf-size);
+    margin: calc(var(--tf-size) / -2) 0 0 calc(var(--tf-size) / -2);
+    opacity: 0;
+    /* Tucked: pulled a few px toward the card, small and turned, as if
+       hiding behind its edge. */
+    transform: translate3d(var(--tf-dx), var(--tf-dy), 0) scale(calc(var(--tf-depth) * 0.6)) rotate(var(--tf-r0));
+    transition:
+        transform 200ms cubic-bezier(0.5, 0, 0.75, 0),
+        opacity 160ms ease-in;
+}
+
+.tf-root.is-in .tf-slot {
+    opacity: var(--tf-alpha);
+    transform: translate3d(0, 0, 0) scale(var(--tf-depth)) rotate(0deg);
+    /* Springy overshoot on the way out, staggered per tile. */
+    transition:
+        transform 640ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--tf-delay),
+        opacity 240ms ease-out var(--tf-delay);
+}
+
+.tf-par,
+.tf-bob,
+.tf-sway {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.tf-bob {
+    animation: tf-bob var(--tf-bob) ease-in-out var(--tf-phase) infinite alternate;
+    animation-play-state: paused;
+}
+
+.tf-sway {
+    animation: tf-sway var(--tf-swayd) ease-in-out var(--tf-phase) infinite alternate;
+    animation-play-state: paused;
+}
+
+/* Idle float runs only while shown and on screen. */
+.tf-root.is-live .tf-bob,
+.tf-root.is-live .tf-sway {
+    animation-play-state: running;
+}
+
+@keyframes tf-bob {
+    from {
+        transform: translate3d(0, -5px, 0) rotate(-2.5deg);
+    }
+    to {
+        transform: translate3d(0, 5px, 0) rotate(2deg);
+    }
+}
+
+@keyframes tf-sway {
+    from {
+        transform: translate3d(-3px, 0, 0);
+    }
+    to {
+        transform: translate3d(3px, 0, 0);
+    }
+}
+
+.tf-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    -webkit-user-drag: none;
+}
+
+/* Farther tiles read a touch dimmer (never blurred: depth is scale + light). */
+.tf-slot[data-far] .tf-img,
+.tf-slot[data-far] .tf-text {
+    filter: brightness(0.8);
+}
+
+/* Fallback for a technology without a rendered tile: the same rounded,
+   lit-from-above tile idea in plain CSS. */
+.tf-text {
+    position: absolute;
+    inset: 16%;
+    display: grid;
+    place-items: center;
+    padding: 0 6%;
+    border-radius: 24%;
+    background: linear-gradient(160deg, #4a4a55 0%, #2b2b33 55%, #1d1d23 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.25),
+        inset -3px -4px 0 rgba(0, 0, 0, 0.35),
+        inset 2px 0 0 rgba(255, 138, 61, 0.25);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: calc(var(--tf-size) * 0.15);
+    line-height: 1.05;
+    text-align: center;
+    overflow: hidden;
+    word-break: break-word;
+    transform: rotate(-4deg);
+}
+
+/* Phones: no idle float, it cost frames there (see TechFloaters.tsx). */
+.tf-root.is-compact .tf-bob,
+.tf-root.is-compact .tf-sway {
+    animation: none;
+}
+
+/* Reduced motion: appear in place with a plain fade, no idle float. */
+.tf-root.is-still .tf-slot {
+    transform: scale(var(--tf-depth));
+    transition: opacity 160ms linear;
+}
+
+.tf-root.is-still .tf-bob,
+.tf-root.is-still .tf-sway {
+    animation: none;
+}
+
+/* The technology's name under its tile, in the site's label style. */
+.tf-label {
+    position: absolute;
+    top: var(--tf-label-top);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    color: #d9ecff;
+}
+
+.tf-slot[data-far] .tf-label {
+    color: #839cb5;
+}

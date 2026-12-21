@@ -243,10 +243,42 @@ const techStackIcons = [
 
 const expCards = [
   {
+    id: "adipack-systems",
+    company: "ADIPACK",
+    location: "Girón, Santander, Colombia",
+    logoPath: "/images/logos/round/adipack.png",
+    stack: [
+      "TypeScript",
+      "React Native",
+      "Expo",
+      "Redis",
+      "Tailscale",
+      "Python",
+      "Odoo 19",
+      "MCP",
+      "REST API",
+      "Telegram Bot API",
+    ],
+    es: {
+      title: "Gestor Junior de Sistemas, Redes y Programación",
+      employmentType: "Tiempo completo",
+      date: "Nov 2026 - Actualidad",
+      summary:
+        "Gestiono los sistemas, la red y el software de la empresa. Implementé caché con Redis en los sistemas de inventario y compras, que bajó la respuesta promedio de 10 s a 10 ms, y desarrollé dos apps móviles de inventario con React Native, Expo y TypeScript conectadas a los sistemas locales mediante Tailscale. También lideré la migración y normalización de datos para implementar Odoo 19, con un servidor MCP en Python que consulta existencias y fabricación por su API REST y un agente de Telegram para gestionar el proyecto.",
+    },
+    en: {
+      title: "Junior Systems, Networks & Programming Manager",
+      employmentType: "Full-time",
+      date: "Nov 2026 - Present",
+      summary:
+        "I run the company's systems, network, and software. I added Redis caching to the inventory and purchasing systems, cutting average response time from 10 s to 10 ms, and built two inventory mobile apps with React Native, Expo, and TypeScript connected to the local systems through Tailscale. I also led the data migration and normalization for the Odoo 19 rollout, with a Python MCP server that queries stock and manufacturing through its REST API and a Telegram agent for managing the project.",
+    },
+  },
+  {
     id: "copower-fullstack",
     company: "COPOWER ENERGY SOLUTIONS",
     location: "Bucaramanga, Colombia",
-    logoPath: "/images/logos/logo-copower-colombia.png",
+    logoPath: "/images/logos/round/copower.png",
     stack: [
       "TypeScript",
       "Java",
@@ -281,7 +313,7 @@ const expCards = [
     id: "copower-it-specialist",
     company: "COPOWER ENERGY SOLUTIONS",
     location: "Bucaramanga, Colombia",
-    logoPath: "/images/logos/logo-copower-colombia.png",
+    logoPath: "/images/logos/round/copower.png",
     stack: [
       "TypeScript",
       "React",
@@ -331,7 +363,7 @@ const expCards = [
   {
     id: "cabecera",
     company: "Cabecera",
-    logoPath: "/images/logo_cabecera.png",
+    logoPath: "/images/logos/round/cabecera.png",
     stack: ["Expo", "React Native", "Express.js"],
     es: {
       title: "Administrador",
@@ -350,7 +382,7 @@ const expCards = [
     id: "probell",
     company: "PROBELL Y&J COSMETICS",
     location: "Bucaramanga, Colombia",
-    logoPath: "/images/logo_probell.png",
+    logoPath: "/images/logos/round/probell.png",
     stack: ["JavaScript", "React", "Node.js", "TailwindCSS", "PayU", "Meta Ads"],
     es: {
       title: "Gerente de Marketing",
@@ -475,7 +507,13 @@ const cvLink = {
   en: "https://drive.google.com/file/d/1T2c-x4yk0BEIcLG5C5aE-66BnM5VyuUL/view?usp=sharing",
 };
 
-// Optional per-project fields, not set on anything below yet:
+// Optional per-project fields:
+// - `previewApp` (mobile projects only): key into the interactive in-phone
+//   recreations (components/app-previews/registry.ts). When set, the phone
+//   frame runs that live UI instead of showing `imagePath` as a screenshot.
+// - `imagePath` normally sits with the shared fields, but goes inside es/en
+//   instead when the picture itself has text in one language.
+// - `posterPath`: still frame shown while `videoPath` loads.
 // - `videoPath` / `gifPath`: shown instead of `imagePath` inside the
 //   project detail modal (ProjectDetailModal.jsx) when present — a video
 //   wins if both are set. Drop the file in public/ and point to it with a
@@ -490,6 +528,8 @@ const projects = [
     id: "copower_pr_elec",
     title: "Copower Pruebas Eléctricas",
     imagePath: "/images/projects/web/copower_pr_elec.jpg",
+    videoPath: "/videos/projects/copower.mp4",
+    posterPath: "/videos/projects/copower.webp",
     technologies: ["NextJS", "PostgreSQL", "FastAPI", "IonosCloud"],
     link: "#",
     featured: true,
@@ -509,6 +549,8 @@ const projects = [
     id: "camos_digital",
     title: "CAMOS DIGITAL",
     imagePath: "/images/projects/web/camos_digital_hero.png",
+    videoPath: "/videos/projects/camos-digital.mp4",
+    posterPath: "/videos/projects/camos-digital.webp",
     technologies: ["NextJS", "ShadCN", "ThreeJS", "GSap"],
     link: "https://camosdigital.com/",
     featured: true,
@@ -525,36 +567,61 @@ const projects = [
   {
     id: "parchuis",
     title: "ParchUIS",
-    imagePath: "/images/parchuis.jpg",
+    previewApp: "parchuis",
     technologies: ["Flutter", "Firebase", "MapBox SDK"],
     link: "https://parchuis.com/",
     featured: true,
     category: "mobile",
     es: {
+      imagePath: "/images/app-previews/parchuis/map-es.webp",
       subtitle: "ParchUIS - Comunidad educativa en un mundo digital 3D",
       description:
         "Una aplicación construida con Flutter, Firebase, MapBox SDK y otras herramientas de desarrollo escalables (En desarrollo).",
     },
     en: {
+      imagePath: "/images/app-previews/parchuis/map-en.webp",
       subtitle: "ParchUIS - An educational community in a 3D digital world",
       description: "An app built with Flutter, Firebase, MapBox SDK, and other scalable development tools (in progress).",
     },
   },
   {
+    id: "adipack-inventory",
+    title: "Adipack Inventory",
+    imagePath: "/images/projects/mobile/adipack_inventory.webp",
+    previewApp: "adipack",
+    technologies: ["Expo", "React Native", "TypeScript", "Node.js", "Tailscale", "MySQL"],
+    link: "#",
+    featured: true,
+    category: "mobile",
+    islandColor: "#000",
+    es: {
+      subtitle: "Inventario y préstamo de herramientas desde el celular",
+      description:
+        "Aplicación móvil para operar un almacén: consulta de existencias, entradas y salidas, préstamo de herramientas y lectura de códigos, conectada a los sistemas locales mediante Tailscale. La demo usa datos ficticios.",
+    },
+    en: {
+      subtitle: "Inventory and tool lending from your phone",
+      description:
+        "A mobile app for running a warehouse: stock lookup, inbound and outbound movements, tool lending, and code scanning, connected to the local systems through Tailscale. The demo uses made-up data.",
+    },
+  },
+  {
     id: "tribe_app",
     title: "Tribe App",
-    imagePath: "/images/projects/mobile/meta_tribe_model.jpg",
+    previewApp: "tribe",
     technologies: ["StreamLit", "Python", "Cloudflare"],
     link: "#",
     featured: true,
     category: "mobile",
     islandColor: "#000",
     es: {
+      imagePath: "/images/app-previews/tribe/screen-es.webp",
       subtitle: "Tribe model - Conoce qué tan viral se hará tu contenido con estímulos cerebrales reales",
       description:
         "Una plataforma construída en base al modelo Tribe de Meta que permite identificar patrones reales en un cerebro humano respecto al contenido que consume, así el usuario puede subir su propio contenido y determinar qué estímulo tendrá en quien lo consuma",
     },
     en: {
+      imagePath: "/images/app-previews/tribe/screen-en.webp",
       subtitle: "Tribe model - Find out how viral your content will get using real brain-response stimuli",
       description:
         "A platform built on Meta's Tribe model that identifies real patterns in the human brain in response to the content it consumes, letting users upload their own content and see what response it's likely to trigger in whoever views it.",
@@ -564,6 +631,7 @@ const projects = [
     id: "gymapp",
     title: "GymApp",
     imagePath: "/images/projects/mobile/gym_app.png",
+    previewApp: "gym",
     technologies: ["Flutter", "Supabase"],
     link: "https://github.com/xMiguelBolano/gym_app",
     featured: true,
@@ -600,6 +668,7 @@ const projects = [
     id: "wallet-app",
     title: "Wallet App",
     imagePath: "/images/projects/mobile/wallet_app.png",
+    previewApp: "wallet",
     technologies: ["Redis - Upstash", "NeonDB - PostgreSQL", "Expo", "Auth - Clerk"],
     link: "https://github.com/8ctal/wallet-app",
     featured: false,
@@ -634,6 +703,8 @@ const projects = [
     id: "doctor_landing",
     title: "Doctor Landing",
     imagePath: "/images/carlos_landing_display.png",
+    videoPath: "/videos/projects/doctor-landing.mp4",
+    posterPath: "/videos/projects/doctor-landing.webp",
     technologies: ["Next.js", "Tailwind CSS", "Typescript"],
     link: "https://carlosgonzalesmedicointernista.vercel.app/",
     featured: false,

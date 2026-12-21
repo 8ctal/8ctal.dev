@@ -340,7 +340,16 @@ const NavBar = () => {
                     correctly from another route too. */}
                 <a href="/#hero" className="logo" aria-label={t.nav.logoLabel}>
                     <div className="flex items-center gap-2">
-                        <img src="/images/logo_8ball.png" alt="" className="h-15 w-auto" />
+                        {/* data-pocket-ball: the Experience timeline's round
+                            logo markers line up under this ball on phones,
+                            so ExperienceTimeline.tsx (usePocketedMarkers)
+                            "pockets" each marker into it as they meet and
+                            gives the ball a small scroll-linked spin and
+                            squash. It measures this untransformed wrapper and
+                            writes its transform only on the <img> inside. */}
+                        <span data-pocket-ball className="block shrink-0">
+                            <img src="/images/logo_8ball.png" alt="" className="pocket-ball h-15 w-auto" />
+                        </span>
                         <Wordmark visible={showWordmark} />
                     </div>
                 </a>

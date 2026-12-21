@@ -21,7 +21,16 @@
 //   non-null assertion operator, the `Prog`/`Target` type aliases) was
 //   mechanically stripped — the runtime logic, including every explanatory
 //   comment throughout the file, is otherwise unchanged from the reference.
+//
+// Added since, for the scroll-driven hero (see components/orbit/):
+// - `driveRef`, which lets a scroll loop move the camera every frame without
+//   going through React.
+// - A word standing behind the hole, sampled with the bent ray.
+// - Cost controls: `maxFps`, a resolution that can change mid-flight, a
+//   governor that lowers quality on slow GPUs, and a `paused` that really stops.
 import { useEffect, useRef } from "react";
+
+import { cameraBasis, tanHalfFov } from "../../orbit/orbitMath";
 
 /* -------------------------------------------------------------------------- */
 /*  What this draws                                                           */
@@ -93,7 +102,20 @@ import { useEffect, useRef } from "react";
 // hero clear.
 // `scrim` — Lays a veil over one edge so text can sit there and still be read.
 // `scrimStrength` — How dark that edge gets, 0 to 1.
-// `paused` — Freeze on the current frame.
+// `paused` — Freeze on the current frame. Once the still has settled, drawing stops.
+// `maxFps` — Draw at most this often; 0 draws on every display frame.
+// `words` — [from, to]: two words sharing one slot behind the hole.
+// `wordOpacity` — 0 hides them, and costs nothing.
+// `wordRoll` — 0 shows the first word, 1 the second; between, one rolls the other out.
+// `wordSize` — Font size, as a fraction of the frame's height.
+// `wordStretch` — Horizontal stretch; settles to 1 the way letter-spacing would.
+// `wordDepth` — How far behind the hole the word stands, in horizon radii. This
+// is the lens's strength too: right behind, letters barely bend; at infinity
+// the ring they fold into would swallow half the frame.
+// `onFrame` — Called with the canvas right after each frame is drawn, while its
+// pixels can still be read (the buffer is not preserved).
+// `driveRef` — Ref to an object of any of the props above. Read on every frame
+// and laid over the real props, so a scroll loop can write to it at 60fps.
 // `children`
 
 /* -------------------------------------------------------------------------- */
@@ -161,6 +183,11 @@ uniform float uStars;
 uniform float uEncode;
 uniform vec2  uJitter;
 uniform float uSeed;
+uniform sampler2D uWordTex;
+uniform float uWord;
+uniform float uWordRoll;
+uniform float uWordZ;
+uniform vec2  uWordHalf;
 
 /* --- noise ---------------------------------------------------------------- */
 
@@ -342,6 +369,10 @@ void main() {
   vec3 col = vec3(0.0);
   float transmit = 1.0;
   bool captured = false;
+  /** Where the ray crossed the plane the word stands in, and what got through. */
+  vec2 wordAt = vec2(9.0);
+  float wordLight = 0.0;
+  float ahead = dot(pos, uFwd);
 
   // Where inside its step each ray reads the gas. Always reading the middle
   // beats the step pattern against the disc into rings — worst in the halo,
@@ -360,6 +391,9 @@ void main() {
 
     if (r < 1.0) { captured = true; break; }          // through the horizon
     if (r > uSkyR && dot(pos, vel) > 0.0) break;      // gone, and not coming back
+    // Clear of the gas on the way out, with no sky to look at: nothing left to add.
+    if (uStars < 0.001 && r > uDiskOut * 1.3 && dot(pos, vel) > 0.0
+        && (uWord < 0.001 || ahead > uWordZ)) break;
     if (transmit < 0.004) break;                      // nothing behind this is visible
 
     float dt = clamp(0.14 * (r - 1.0), 0.025, 1.1);
@@ -425,6 +459,31 @@ void main() {
     vec3 acc = -1.5 * h2 * pos / (r2 * r2 * r);
     vel += acc * dt;
     pos += vel * dt;
+
+    // The word is a sheet standing behind the hole. Only the crossing is noted
+    // here; the one texture read happens after the loop, where every pixel
+    // takes it.
+    if (uWord > 0.001) {
+      float next = dot(pos, uFwd);
+      if (ahead < uWordZ && next >= uWordZ && wordLight == 0.0) {
+        vec3 hit = pos - vel * dt * ((next - uWordZ) / max(1e-4, next - ahead));
+        wordAt = vec2(dot(hit, uRight), dot(hit, uUp)) / uWordHalf;
+        wordLight = transmit * deep;
+      }
+      ahead = next;
+    }
+  }
+
+  if (uWord > 0.001) {
+    // Two rows, first word on top. Rolling slides both up through one window,
+    // the same move the headline's own word slider makes.
+    vec2 at = wordAt * 0.5 + 0.5;
+    float ink = texture2D(uWordTex, vec2(at.x, 0.5 + (at.y - uWordRoll) * 0.5)).r;
+    float window = smoothstep(0.0, 0.2, at.y) * smoothstep(1.0, 0.8, at.y)
+                 * step(0.0, at.x) * step(at.x, 1.0);
+    // Squared: the tone curve lifts half-covered edge pixels almost to white,
+    // which would undo the antialiasing.
+    col += vec3(0.80, 0.98, 1.14) * (ink * ink * window * wordLight * uWord);
   }
 
   if (!captured && uStars > 0.001) {
@@ -608,6 +667,15 @@ export function BlackHoleHeroSection({
   scrim = "none",
   scrimStrength = 0.9,
   paused = false,
+  maxFps = 0,
+  words = null,
+  wordOpacity = 0,
+  wordRoll = 0,
+  wordSize = 0.28,
+  wordStretch = 1,
+  wordDepth = 4,
+  onFrame = null,
+  driveRef = null,
   className = "",
   children,
   ...rest
@@ -619,13 +687,15 @@ export function BlackHoleHeroSection({
     distance, elevation, azimuth, orbitSpeed, roll, fov, diskInner, diskOuter,
     diskThickness, diskDensity, brightness, spinSpeed, grain, doppler, hotColor,
     midColor, coolColor, starBrightness, glow, exposure, vignette, steps,
-    resolution, maxDpr, focus, scrim, scrimStrength, paused,
+    resolution, maxDpr, focus, scrim, scrimStrength, paused, maxFps, words,
+    wordOpacity, wordRoll, wordSize, wordStretch, wordDepth, onFrame, driveRef,
   });
   props.current = {
     distance, elevation, azimuth, orbitSpeed, roll, fov, diskInner, diskOuter,
     diskThickness, diskDensity, brightness, spinSpeed, grain, doppler, hotColor,
     midColor, coolColor, starBrightness, glow, exposure, vignette, steps,
-    resolution, maxDpr, focus, scrim, scrimStrength, paused,
+    resolution, maxDpr, focus, scrim, scrimStrength, paused, maxFps, words,
+    wordOpacity, wordRoll, wordSize, wordStretch, wordDepth, onFrame, driveRef,
   };
 
   useEffect(() => {
@@ -838,16 +908,32 @@ export function BlackHoleHeroSection({
       settled = 0;
     }
 
+    /** The props with whatever the scroll loop is driving laid on top. */
+    const merged = {};
+    function config() {
+      const drive = props.current.driveRef?.current;
+      return drive ? Object.assign(merged, props.current, drive) : props.current;
+    }
+
+    /**
+     * Quality multiplier for this GPU, 1 to 0.6. Starts at 1 and only comes
+     * down: one that climbed back would find itself slow again and oscillate.
+     */
+    let quality = 1;
+    let scaleAsked = 0;
+
     function resize() {
+      const C = config();
+      scaleAsked = C.resolution;
       const rect = host.getBoundingClientRect();
       const dpr = software
         ? 1
-        : Math.min(window.devicePixelRatio || 1, Math.max(1, props.current.maxDpr));
+        : Math.min(window.devicePixelRatio || 1, Math.max(1, C.maxDpr));
       const cssW = Math.max(1, Math.round(rect.width));
       const cssH = Math.max(1, Math.round(rect.height));
       const scale = software
         ? 0.34
-        : Math.min(1, Math.max(0.4, props.current.resolution));
+        : Math.min(1, Math.max(0.38, C.resolution * quality));
       const w = Math.max(2, Math.round(cssW * dpr));
       const h = Math.max(2, Math.round(cssH * dpr));
       const sw = Math.max(2, Math.round(w * scale));
@@ -869,6 +955,48 @@ export function BlackHoleHeroSection({
       const bh = Math.max(2, sh >> 2);
       bloomA = makeTarget(bw, bh);
       bloomB = makeTarget(bw, bh);
+    }
+
+    /* --- the word --------------------------------------------------------- */
+
+    /** Height of a word's row, in ems. The spare is what the window fades over. */
+    const WORD_ROW = 1.5;
+    const WORD_FONT = 130; // no mipmaps, so kept near the size it is drawn at
+    let wordTex = null;
+    let wordKey = "";
+    let wordAspect = 1;
+
+    /** Paints both words into the texture when they change. False until ready. */
+    function drawWords(pair) {
+      const font = `800 ${WORD_FONT}px "Mona Sans", sans-serif`;
+      const ready = !document.fonts || document.fonts.check(font);
+      const key = `${pair[0]}|${pair[1]}|${ready}`;
+      if (key === wordKey) return !!wordTex;
+      if (!ready) document.fonts.load(font).catch(() => {});
+      const pad = document.createElement("canvas");
+      const ctx = pad.getContext("2d");
+      if (!ctx) return false;
+      ctx.font = font;
+      const row = Math.round(WORD_FONT * WORD_ROW);
+      pad.width = Math.min(2048, Math.ceil(Math.max(...pair.map((w) => ctx.measureText(w).width)) + 40));
+      pad.height = row * 2;
+      ctx.font = font; // sizing a canvas resets its state
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff";
+      pair.forEach((w, i) => ctx.fillText(w, pad.width / 2, row * (i + 0.53)));
+      wordTex = wordTex || gl.createTexture();
+      bind(wordTex, 0);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      wordAspect = pad.width / row;
+      wordKey = key;
+      return true;
     }
 
     /* --- draw ------------------------------------------------------------- */
@@ -906,33 +1034,33 @@ export function BlackHoleHeroSection({
       [0.625, 0.778], [0.375, 0.222], [0.875, 0.556], [0.0625, 0.889],
     ];
 
+    let lastPose = [];
+
     function render(t) {
+      // Resolution can be driven too. Asked for in coarse steps by the caller,
+      // because each change rebuilds the targets.
+      if (config().resolution !== scaleAsked) resize();
       if (!sceneProg || !blendProg || !brightProg || !blurProg || !compProg) return;
       if (!scene || !histA || !histB || !bloomA || !bloomB) return;
-      const C = props.current;
+      const C = config();
 
       // Camera: an orbit about the hole, at a fixed height above the disc.
-      const az = (C.azimuth + C.orbitSpeed * t) * RAD;
-      const el = Math.max(-88, Math.min(88, C.elevation)) * RAD;
-      const dist = Math.max(2.2, C.distance);
-      const ce = Math.cos(el);
-      const camX = dist * ce * Math.cos(az);
-      const camY = dist * Math.sin(el);
-      const camZ = dist * ce * Math.sin(az);
+      // The cards that orbit it are projected through this same basis.
+      const { dist, pos: cam, fwd, right, up } = cameraBasis({
+        distance: C.distance,
+        elevation: C.elevation,
+        azimuth: C.azimuth + C.orbitSpeed * t,
+        roll: C.roll,
+      });
+      const tanHalf = tanHalfFov(C.fov);
 
-      // Look at the hole. Then roll about the line of sight, which changes
-      // nothing in space and only decides how the disc lies across the frame.
-      const fx = -camX / dist, fy = -camY / dist, fz = -camZ / dist;
-      let rx = fz, ry = 0, rz = -fx;          // cross(fwd, worldUp), worldUp = +y
-      const rl = Math.hypot(rx, ry, rz) || 1;
-      rx /= rl; ry /= rl; rz /= rl;
-      let ux = ry * fz - rz * fy;
-      let uy = rz * fx - rx * fz;
-      let uz = rx * fy - ry * fx;
-      const cr = Math.cos(C.roll * RAD);
-      const sr = Math.sin(C.roll * RAD);
-      const RX = rx * cr + ux * sr, RY = ry * cr + uy * sr, RZ = rz * cr + uz * sr;
-      const UX = -rx * sr + ux * cr, UY = -ry * sr + uy * cr, UZ = -rz * sr + uz * cr;
+      // How far the picture moved since the last frame. The running average
+      // below assumes a still camera, so the faster it goes the less it keeps.
+      const pose = [C.distance * 0.25, C.elevation * 0.4, C.roll * 0.25,
+        C.focus[0] * 25, C.focus[1] * 25, C.wordRoll * C.wordOpacity * 12];
+      let moved = 0;
+      for (let i = 0; i < pose.length; i++) moved += Math.abs(pose[i] - (lastPose[i] ?? pose[i]));
+      lastPose = pose;
 
       const hot = hexToLinear(C.hotColor);
       const mid = hexToLinear(C.midColor);
@@ -944,16 +1072,16 @@ export function BlackHoleHeroSection({
       const u = sceneProg.u;
       gl.uniform2f(u.uRes, scene.w, scene.h);
       gl.uniform1f(u.uTime, t);
-      gl.uniform3f(u.uCamPos, camX, camY, camZ);
-      gl.uniform3f(u.uRight, RX, RY, RZ);
-      gl.uniform3f(u.uUp, UX, UY, UZ);
-      gl.uniform3f(u.uFwd, fx, fy, fz);
-      gl.uniform1f(u.uTanHalf, Math.tan(Math.max(8, Math.min(110, C.fov)) * 0.5 * RAD));
+      gl.uniform3f(u.uCamPos, cam[0], cam[1], cam[2]);
+      gl.uniform3f(u.uRight, right[0], right[1], right[2]);
+      gl.uniform3f(u.uUp, up[0], up[1], up[2]);
+      gl.uniform3f(u.uFwd, fwd[0], fwd[1], fwd[2]);
+      gl.uniform1f(u.uTanHalf, tanHalf);
       // gl_FragCoord counts up from the bottom; the prop reads from the top.
       gl.uniform2f(u.uFocus, C.focus[0], 1 - C.focus[1]);
       gl.uniform1f(
         u.uSteps,
-        software ? 130 : Math.max(60, Math.min(460, Math.round(C.steps)))
+        software ? 130 : Math.max(60, Math.min(460, Math.round(C.steps * quality)))
       );
       gl.uniform1f(u.uSkyR, Math.max(dist * 1.35, outer * 2.4));
       gl.uniform1f(u.uDiskIn, Math.max(1.05, C.diskInner));
@@ -969,6 +1097,18 @@ export function BlackHoleHeroSection({
       gl.uniform3f(u.uCool, cool[0], cool[1], cool[2]);
       gl.uniform1f(u.uStars, Math.max(0, C.starBrightness));
       gl.uniform1f(u.uEncode, hdr ? 0 : 1);
+      const wordOn = C.words && C.wordOpacity > 0.001 && drawWords(C.words);
+      gl.uniform1f(u.uWord, wordOn ? C.wordOpacity : 0);
+      gl.uniform1i(u.uWordTex, 0);
+      if (wordOn) {
+        bind(wordTex, 0);
+        gl.uniform1f(u.uWordRoll, C.wordRoll);
+        gl.uniform1f(u.uWordZ, C.wordDepth);
+        // Sized so the word covers the same part of the frame wherever the
+        // camera stands.
+        const half = C.wordSize * WORD_ROW * (dist + C.wordDepth) * tanHalf;
+        gl.uniform2f(u.uWordHalf, half * wordAspect * C.wordStretch, half);
+      } else bind(null, 0);
       const h = HALTON[settled % HALTON.length];
       gl.uniform2f(u.uJitter, h[0] - 0.5, h[1] - 0.5);
       gl.uniform1f(u.uSeed, (settled % 64) * 17.13);
@@ -978,7 +1118,9 @@ export function BlackHoleHeroSection({
       // Weight enough history to bury the noise, but not so much that the gas
       // drags a tail. The first frame after a resize takes the whole picture,
       // since there is no history worth keeping.
-      const alpha = settled === 0 ? 1 : 0.14;
+      // Until then it is a plain average of what there is, so a fresh picture
+      // clears up as fast as it can.
+      const alpha = Math.min(1, Math.max(1 / (settled + 1), 0.14 + moved * 1.6));
       pass(blendProg, histB);
       bind(scene.tex, 0);
       bind(histA.tex, 1);
@@ -1034,6 +1176,7 @@ export function BlackHoleHeroSection({
       gl.uniform1f(compProg.u.uScrimAmt, Math.max(0, Math.min(1, C.scrimStrength)));
       gl.uniform1f(compProg.u.uSeed, (t * 60) % 1000);
       draw();
+      C.onFrame?.(canvas);
     }
 
     /**
@@ -1053,10 +1196,35 @@ export function BlackHoleHeroSection({
       if (!running) return;
       raf = requestAnimationFrame(tick);
       if (!visible) { lastFrame = now; return; }
-      const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0;
+      const gap = lastFrame ? now - lastFrame : 0;
+      const dt = Math.min(0.05, gap / 1000);
       lastFrame = now;
-      if (!props.current.paused && !reduced) clock += dt;
+      const { paused: still, maxFps: cap } = config();
+      if (!still && !reduced) clock += dt;
+      govern(gap);
+      // A still that has settled does not change by being drawn again.
+      if (still && settled > 40) return;
+      if (cap > 0 && now - lastDraw < 1000 / cap - 4) return;
+      lastDraw = now;
       render(clock);
+    }
+
+    let lastDraw = 0;
+    let gapSum = 0;
+    let gapCount = -30; // page load is busy; its slow frames are not the GPU's
+
+    /** Trades sharpness for frame rate when a run of frames comes in slow. */
+    function govern(gap) {
+      if (gap <= 0 || gap > 250) return; // a hidden tab, not a slow one
+      if (++gapCount <= 0) return;
+      gapSum += gap;
+      if (gapCount < 24) return;
+      const mean = gapSum / gapCount;
+      gapSum = 0;
+      gapCount = 0;
+      if (mean < 26 || quality <= 0.6) return;
+      quality = Math.max(0.6, quality * 0.85);
+      resize();
     }
 
     if (!build()) {
@@ -1091,6 +1259,8 @@ export function BlackHoleHeroSection({
       canvas.style.display = "none";
     };
     const onRestored = () => {
+      wordTex = null;
+      wordKey = "";
       width = height = sceneW = sceneH = 0;
       if (!build()) {
         giveUp("lost");
@@ -1119,6 +1289,7 @@ export function BlackHoleHeroSection({
       canvas.removeEventListener("webglcontextrestored", onRestored);
       dropTargets();
       if (vbo) gl.deleteBuffer(vbo);
+      if (wordTex) gl.deleteTexture(wordTex);
       for (const p of [sceneProg, blendProg, brightProg, blurProg, compProg]) {
         if (p) gl.deleteProgram(p.program);
       }

@@ -549,28 +549,32 @@ html.is-booting {
     @apply md:w-40 w-32;
   }
 
-  .timeline-wrapper {
-    @apply absolute top-0 md:left-10 left-5 h-full w-[2px];
-  }
-
-  .timeline-logo {
-    @apply md:size-16 size-12 flex-none rounded-full overflow-hidden;
-  }
-
   .timeline-logo-fallback {
-    @apply flex justify-center items-center w-full h-full text-white-50 text-xs md:text-sm font-semibold tracking-wide;
+    @apply bg-black-200 flex justify-center items-center w-full h-full text-white-50 text-xs md:text-sm font-semibold tracking-wide;
   }
 
-  .exp-card-wrapper {
-    @apply relative md:flex md:items-start md:gap-10;
+  /* Experience entries (ExperienceTimeline.tsx) are disclosures: the round
+     glass chevron button opens the details below the role/company. The
+     panel uses the same grid-template-rows 0fr→1fr height trick as
+     .skills-toggle-panel below; .reduce-motion makes both instant. */
+  .timeline-toggle {
+    @apply flex size-10 shrink-0 items-center justify-center rounded-full text-blue-50 transition-colors duration-300 hover:text-white focus-visible:text-white;
   }
 
-  .exp-card {
-    @apply rounded-2xl md:p-10 p-6;
+  .timeline-panel {
+    @apply grid transition-[grid-template-rows] duration-300 ease-out;
+    grid-template-rows: 0fr;
+
+    > div {
+      @apply min-h-0 overflow-hidden;
+    }
+
+    &.open {
+      grid-template-rows: 1fr;
+    }
   }
 
-  /* "Ver skills" toggle (SkillsToggle.jsx) — shared by Certifications and
-     the Experience timeline. The panel's height animates via a
+  /* "Ver skills" toggle (SkillsToggle.jsx) — used by Certifications. The panel's height animates via a
      grid-template-rows 0fr→1fr trick (the standard way to transition to/
      from an intrinsic "auto" height in CSS) rather than max-height, so it
      never clips a longer chip list short or leaves dead space on a
@@ -708,6 +712,429 @@ html.is-booting {
 
 /* Hero Text slider ends */
 
+/* Hero + project orbit (see src/components/orbit/) */
+.hero-track {
+  position: relative;
+}
+
+/* Held in place from HeroStage.tsx's scroll listener; see its doc comment for
+   why this is not position: sticky. */
+.hero-stage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+  overflow: hidden;
+  background: #000;
+}
+
+.hero-stage[data-pin="during"] {
+  position: fixed;
+}
+
+.hero-stage[data-pin="after"] {
+  inset: auto 0 0;
+}
+
+/* The slider's word on its way to becoming the giant one. Set large and scaled
+   down, so it is never a small raster blown up. */
+.hero-fly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 200px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.hero-hint {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
+  color: var(--color-blue-50);
+  pointer-events: none;
+}
+
+.hero-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  pointer-events: none;
+}
+
+.hero-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--color-blue-50);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.orbit-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+
+/* Out of the tab order and out of the way of the hero's own CTA until the
+   cards exist. */
+.hero-stage[data-phase="hero"] .orbit-layer,
+.hero-stage[data-phase="emerge"] :is(.orbit-hud, .orbit-skip) {
+  visibility: hidden;
+}
+
+.orbit-ring {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.orbit-ring:active {
+  cursor: grabbing;
+}
+
+/* Laid out at the size it has in front, the largest it ever gets, so scaling
+   only ever shrinks an already sharp raster. */
+.orbit-card {
+  --orbit-w: min(56vh, 36vw);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--orbit-w);
+  height: calc(var(--orbit-w) * 0.6);
+  overflow: hidden;
+  border: 1px solid var(--color-glass-border);
+  border-radius: 1rem;
+  background: var(--color-black-100);
+  cursor: pointer;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.orbit-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.orbit-card--phone {
+  width: calc(var(--orbit-w) * 0.32);
+  height: calc(var(--orbit-w) * 0.66);
+  border-width: 4px;
+  border-color: var(--color-black-50);
+  border-radius: 1.5rem;
+}
+
+.orbit-card.is-front {
+  border-color: var(--color-glass-border-strong);
+}
+
+.orbit-card-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.orbit-card-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 1rem;
+  font-weight: 600;
+  color: var(--color-white-50);
+}
+
+/* Depth veil; layoutRing() sets how dark. */
+.orbit-card-veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.orbit-card:not(.is-front):hover {
+  border-color: var(--color-white-50);
+}
+
+.orbit-hud {
+  position: absolute;
+  inset: auto 0 0;
+  /* Above every card: their z-index lives inside .orbit-ring's own stacking
+     context. */
+  z-index: 1;
+  padding: 2rem 1.25rem 1.5rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.85) 45%);
+  pointer-events: none;
+}
+
+.orbit-hud :is(button, a) {
+  pointer-events: auto;
+}
+
+.orbit-caption {
+  animation: orbit-caption-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes orbit-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.orbit-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.orbit-step {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--color-white-50);
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.orbit-step:hover {
+  color: #fff;
+}
+
+/* The mark is small; the target around it is not. */
+.orbit-dot {
+  display: grid;
+  width: 1.5rem;
+  height: 2.75rem;
+  place-items: center;
+  cursor: pointer;
+}
+
+.orbit-dot::before {
+  content: "";
+  width: 1rem;
+  height: 0.25rem;
+  border-radius: 9999px;
+  background: var(--color-white-50);
+  opacity: 0.3;
+  transform: scaleX(0.5);
+  transition: opacity 0.3s, transform 0.3s;
+}
+
+.orbit-dot:hover::before {
+  opacity: 0.7;
+}
+
+.orbit-dot[aria-current]::before {
+  opacity: 1;
+  transform: none;
+}
+
+.orbit-skip {
+  position: absolute;
+  z-index: 1;
+  bottom: 2.25rem;
+  left: 5rem;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  color: var(--color-blue-50);
+  transition: color 0.3s;
+}
+
+.orbit-skip:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+:is(.orbit-card, .orbit-step, .orbit-dot, .orbit-skip):focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 3px;
+}
+
+/* Where the skip link lands: clear of the fixed navbar. */
+#counter {
+  scroll-margin-top: 15vh;
+}
+
+/* Phones and reduced motion: an ordinary section, no pinned stage. */
+.orbit-static {
+  position: relative;
+  overflow: hidden;
+  padding: 6.5rem 0 2rem;
+}
+
+/* The heading reads over the halo, not under it. */
+.orbit-static > :first-child {
+  position: relative;
+  z-index: 1;
+}
+
+.orbit-static .orbit-ring {
+  position: relative;
+  inset: auto;
+  height: 22.5rem;
+}
+
+@media (min-width: 769px) {
+  .orbit-static .orbit-ring {
+    height: 32rem;
+  }
+}
+
+.orbit-static .orbit-card {
+  --orbit-w: min(70vw, 27rem);
+}
+
+.orbit-static .orbit-card--phone {
+  width: 8.5rem;
+  height: 17.5rem;
+}
+
+/* The still frames its hole at 73.5% / 40.5%; this puts that point on the
+   ring's centre and fades the rest out before the frame's own edge can show. */
+.orbit-static-hole {
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  width: 41rem;
+  max-width: none;
+  transform: translate(-73.5%, -40.5%);
+  mask-image: radial-gradient(circle at 73.5% 40.5%, #000 7rem, transparent 10rem);
+  pointer-events: none;
+}
+
+.orbit-static .orbit-caption {
+  position: relative;
+  padding: 0 1.25rem;
+}
+
+/* The front card's resting box, for what floats around it (TechFloaters).
+   Placed from script; never in the way of a tap on the card. */
+.orbit-front-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.orbit-static .orbit-front-slot {
+  z-index: 0;
+}
+
+/* Phones: the same stage without WebGL (PhoneStage.tsx). Small-viewport units,
+   so the iOS address bar coming and going moves nothing. */
+.hero-track--phone {
+  background: #000;
+}
+
+.hero-stage--phone {
+  height: 100svh;
+}
+
+.hero-stage--phone .hero-hint {
+  white-space: nowrap;
+}
+
+/* A still of the shader, framed at 430x932 and moved by transform only. Its
+   edges are feathered to black in the file itself. */
+.hero-still {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 430px;
+  height: 932px;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+/* The light a giant word adds to the plain still (see WORD_BAND), in the same
+   430x932 frame. plus-lighter adds it back exactly; screen is close where
+   plus-lighter is missing. */
+.hero-word {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 430px;
+  height: 932px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  mix-blend-mode: plus-lighter;
+  will-change: transform, opacity;
+}
+
+.hero-word > img {
+  position: absolute;
+  left: 0;
+  width: 430px;
+  max-width: none;
+}
+
+/* The plain still cut to its hole, in front of the flying word. */
+/* A still cut to its hole (the mask is set once, from script). The orbit one
+   is stacked at the hole's depth among the cards. */
+.orbit-lid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 430px;
+  height: 932px;
+  pointer-events: none;
+  mask-image: var(--lid);
+  will-change: transform;
+}
+
+.orbit-lid > img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.hero-stage--phone .orbit-card {
+  --orbit-w: min(70vw, 34svh, 27rem);
+}
+
+.hero-stage--phone .orbit-hud {
+  padding: 1.5rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.hero-stage--phone .orbit-controls {
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Eleven dots and two buttons have to fit 360px. */
+.hero-stage--phone .orbit-dot {
+  width: 1.125rem;
+}
+
+.hero-stage--phone .orbit-skip {
+  top: 5.5rem;
+  right: 1.25rem;
+  bottom: auto;
+  left: auto;
+}
+
 .gradient-line {
   width: 2px;
   background: linear-gradient(0deg,
@@ -719,7 +1146,7 @@ html.is-booting {
 }
 
 /* Dim static track sitting behind .gradient-line's animated fill (see
-   Experience.jsx) — ported from ref_components/timeline/timeline.tsx's
+   ExperienceTimeline.tsx) — ported from ref_components/timeline/timeline.tsx's
    two-layer line, recolored to this site's own glass border token instead
    of its neutral-200/700, with the same top/bottom fade mask so the line
    doesn't cut off hard at either end. */
@@ -878,4 +1305,282 @@ html.is-booting {
 
 .card:hover::before {
   opacity: 1;
+}
+/* CertificationGrid.tsx — the phone-only certifications view: a 3-column
+   grid of logo tiles (light on purpose: no backdrop blur per tile) and a
+   bottom sheet with the details. Unlayered, so these win over the
+   .glass-panel-strong component class the sheet also carries. */
+.cert-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem 0.75rem;
+}
+
+.cert-grid-item {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 1rem;
+  padding: 0.25rem 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cert-grid-item:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+
+.cert-grid-tile {
+  display: flex;
+  width: 100%;
+  max-width: 5.25rem;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1.25rem;
+  border: 1px solid var(--color-glass-border);
+  background: linear-gradient(180deg, var(--color-glass-200) 0%, var(--color-glass-100) 100%);
+  box-shadow: inset 0 1px 0 0 rgba(217, 236, 255, 0.18);
+  padding: 0.5rem;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+/* Logos come on mixed backgrounds (transparent, white, dark blue), so they
+   sit on one light plate, as in CertificationCard. */
+.cert-grid-tile img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.75rem;
+  background: var(--color-white-50);
+  object-fit: contain;
+  padding: 0.375rem;
+}
+
+.cert-grid-item:active .cert-grid-tile {
+  transform: scale(0.95);
+  border-color: var(--color-glass-border-strong);
+}
+
+.cert-grid-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--color-white-50);
+}
+
+.cert-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+}
+
+.cert-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  transition: opacity 0.26s ease;
+}
+
+.cert-sheet-root[data-open] .cert-sheet-backdrop {
+  opacity: 1;
+}
+
+.cert-sheet-root .cert-sheet {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  max-height: 85svh;
+  flex-direction: column;
+  border-bottom: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  /* Opaque instead of blurred: no backdrop filter keeps opening it cheap,
+     and nothing behind should read through the text. */
+  background: linear-gradient(180deg, #16161a 0%, var(--color-black-100, #0e0e10) 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.cert-sheet-root[data-open] .cert-sheet {
+  transform: translate3d(0, 0, 0);
+}
+
+.cert-sheet-root .cert-sheet.is-dragging {
+  transition: none;
+}
+
+.cert-sheet-drag {
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.cert-sheet-handle {
+  display: block;
+  width: 2.5rem;
+  height: 0.3125rem;
+  margin: 0.625rem auto 0.25rem;
+  border-radius: 9999px;
+  background: var(--color-glass-border-strong);
+}
+
+.cert-sheet-logo {
+  width: 3.5rem;
+  flex-shrink: 0;
+  padding: 0.25rem;
+  border-radius: 1rem;
+}
+
+.cert-sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+/* Desktop (CertificationGrid's "expand" variant): centred rows of larger
+   tiles, so a filtered or short last row stays centred instead of hanging
+   off the left. */
+.cert-grid[data-variant="expand"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2.25rem 1rem;
+  max-width: 66rem;
+  margin-inline: auto;
+}
+
+.cert-grid[data-variant="expand"] > li {
+  width: 9.5rem;
+}
+
+.cert-grid[data-variant="expand"] .cert-grid-item {
+  gap: 0.75rem;
+}
+
+/* The tile and the panel's logo keep the same proportions (padding 8% of
+   their own size; a % padding would resolve against the parent instead),
+   so the logo swaps back into the tile without a jump. The img's % padding
+   does resolve against the tile, which is what's wanted. */
+.cert-grid[data-variant="expand"] .cert-grid-tile {
+  max-width: 6.5rem;
+  padding: calc(6.5rem * 0.08);
+}
+
+.cert-grid[data-variant="expand"] .cert-grid-tile img,
+.cert-expand-logo img {
+  padding: 7%;
+}
+
+.cert-grid[data-variant="expand"] .cert-grid-title {
+  font-size: 0.875rem;
+}
+
+@media (hover: hover) {
+  .cert-grid[data-variant="expand"] .cert-grid-item:hover .cert-grid-tile {
+    transform: translateY(-3px);
+    border-color: var(--color-glass-border-strong);
+  }
+}
+
+/* The tile is "inside" the panel while it is open. */
+.cert-grid-item[data-expanded] .cert-grid-tile {
+  opacity: 0;
+}
+
+.cert-expand-root {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.cert-expand-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.cert-expand {
+  position: relative;
+  width: 100%;
+  max-width: 42rem;
+}
+
+/* The panel's background, as its own layer so it can be scaled from the
+   tile's rect without squashing the text. Opaque, no backdrop filter. */
+.cert-expand-surface {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  border: 1px solid var(--color-glass-border-strong);
+  border-radius: 1.75rem;
+  background: linear-gradient(180deg, #16161a 0%, var(--color-black-100) 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(217, 236, 255, 0.18),
+    0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+.cert-expand-inner {
+  position: relative;
+  display: flex;
+  max-height: min(85vh, 48rem);
+  flex-direction: column;
+}
+
+.cert-expand-logo {
+  width: 5.5rem;
+  max-width: none;
+  padding: calc(5.5rem * 0.08);
+  flex-shrink: 0;
+  transform-origin: 0 0;
+}
+
+.cert-expand-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1.75rem 1.75rem;
+}
+
+/* Certifications.jsx's technology filter: one sideways-scrolling row on
+   phones (the chips wrap and center from md up). */
+@media (max-width: 767.98px) {
+  .cert-filter {
+    /* Vertical room too: overflow-x clips the active pill's glass shadow. */
+    margin: 2rem -1.25rem -0.5rem;
+    padding: 0.5rem 1.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .cert-filter::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* The orbit's controls row ends in the same bottom-right corner as the
+   floating CV button (FloatingCVButton.jsx), so while the ring is pinned on
+   screen the button steps aside. Only the inner link is touched: the
+   wrapper's opacity belongs to its pop-in animation's fill. */
+.cv-btn {
+  transition-property: transform, opacity;
+}
+
+html:has(.hero-stage[data-pin="during"][data-phase="orbit"]) .cv-btn {
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
 }

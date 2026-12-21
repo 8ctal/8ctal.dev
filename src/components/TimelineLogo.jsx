@@ -30,7 +30,7 @@ const TimelineLogo = ({ src, alt, fallbackText }) => {
         <img
             src={src}
             alt={alt}
-            className="w-full h-full object-cover"
+            className="w-full h-full rounded-full object-cover"
             onError={() => setFailed(true)}
         />
     );
