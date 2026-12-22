@@ -340,13 +340,12 @@ const NavBar = () => {
                     correctly from another route too. */}
                 <a href="/#hero" className="logo" aria-label={t.nav.logoLabel}>
                     <div className="flex items-center gap-2">
-                        {/* data-pocket-ball: the Experience timeline's round
-                            logo markers line up under this ball on phones,
-                            so ExperienceTimeline.tsx (usePocketedMarkers)
-                            "pockets" each marker into it as they meet and
-                            gives the ball a small scroll-linked spin and
-                            squash. It measures this untransformed wrapper and
-                            writes its transform only on the <img> inside. */}
+                        {/* data-pocket-ball: this ball is the cue ball of the
+                            Experience section (experience/BilliardShot.tsx).
+                            While it's away being shot down the timeline, that
+                            component sets this <img>'s opacity to 0 and draws
+                            its own copy in a fixed overlay, measured from
+                            this img, so there's only ever one ball. */}
                         <span data-pocket-ball className="block shrink-0">
                             <img src="/images/logo_8ball.png" alt="" className="pocket-ball h-15 w-auto" />
                         </span>

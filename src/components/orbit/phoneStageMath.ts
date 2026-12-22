@@ -36,32 +36,36 @@ export const ORBIT_CAM: OrbitCamera = { distance: 22, elevation: -9, roll: -13, 
 export const RING_RADIUS = 11;
 
 /** Height kept clear at the bottom for the caption and controls, in px. */
-export const HUD_HEIGHT = 236;
-/** Tallest card (the phone) as a fraction of the card unit; see .orbit-card--phone. */
-const PHONE_HEIGHT = 0.66;
+export const HUD_HEIGHT = 232;
+/** The phone-shaped card, as fractions of the card unit; matches
+ *  .hero-stage--phone .orbit-card--phone. Bigger than on desktop, where the
+ *  web cards are large enough on their own. */
+export const PHONE_CARD = { w: 0.48, h: 1 };
 
 /** Card unit: the width of a web card in front. Matches --orbit-w for .hero-stage--phone. */
-export const cardUnit = (W: number, H: number) => Math.min(0.7 * W, 0.34 * H, 432);
+export const cardUnit = (W: number, H: number) => Math.min(0.72 * W, 0.3 * H, 432);
 
 /** Scale that makes a still cover a W×H screen. */
 export const stillScale = (W: number, H: number) => Math.max(W / STILL_W, H / STILL_H);
 
-/** Where the hole goes once the ring is up, and the height its projection uses. */
-export function orbitFrame(W: number, H: number) {
-    const frameH = STILL_H * stillScale(W, H);
+/**
+ * Where the hole goes once the ring is up, on a W×H screen whose stills are
+ * drawn `frameH` tall: the caption and controls along the bottom, the tallest
+ * card right above them, and the hole above the front of the ring.
+ */
+export function orbitFrame(W: number, H: number, frameH: number) {
     const front = projectOnDisc(ORBIT_CAM, frameH, RING_RADIUS, 0);
     return {
-        frameH,
         // On a rolled ring the front is not straight below the hole; the hole
         // gives way so the front project lines up with its caption.
         x: W / 2 - front.x,
-        y: H - HUD_HEIGHT - (cardUnit(W, H) * PHONE_HEIGHT) / 2 - front.y,
+        y: H - HUD_HEIGHT - (cardUnit(W, H) * PHONE_CARD.h) / 2 - front.y,
     };
 }
 
 /** The orbit still's pose, framed on the largest phone it is drawn for. */
 export function orbitPose(): StillPose {
-    const at = orbitFrame(STILL_W, STILL_H);
+    const at = orbitFrame(STILL_W, STILL_H, STILL_H);
     return { ...ORBIT_CAM, focus: [at.x / STILL_W, at.y / STILL_H] };
 }
 

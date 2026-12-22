@@ -16,19 +16,18 @@ const ProjectCaption = ({ project, onViewDetails, t, className = "mt-6" }: Proje
 
     return (
         <div className={`text-center ${className}`}>
-            <p className="text-white font-semibold text-lg">{project.title}</p>
-            {project.technologies && project.technologies.length > 0 && (
-                <div className="flex flex-wrap justify-center gap-2 mt-3">
-                    {project.technologies.map((tech) => (
-                        <span
-                            key={tech}
-                            className="bg-black-200 text-white-50 text-xs px-3 py-1 rounded-full border border-blue-50/20"
-                        >
-                            {tech}
-                        </span>
-                    ))}
-                </div>
-            )}
+            <p className="orbit-caption-title text-white font-semibold text-lg">{project.title}</p>
+            {/* Always there, empty or not: in the orbit it is a fixed box. */}
+            <div className="orbit-caption-tags flex flex-wrap justify-center gap-2 mt-3">
+                {(project.technologies ?? []).map((tech) => (
+                    <span
+                        key={tech}
+                        className="bg-black-200 text-white-50 text-xs px-3 py-1 rounded-full border border-blue-50/20"
+                    >
+                        {tech}
+                    </span>
+                ))}
+            </div>
             <div className="mt-4 flex items-center justify-center gap-4">
                 <button
                     type="button"

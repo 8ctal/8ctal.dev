@@ -136,14 +136,17 @@
     top: var(--tf-label-top);
     left: 50%;
     transform: translateX(-50%);
+    /* A long name is cut short; it never resizes the tile or the layout. */
+    max-width: var(--tf-label-w);
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+    text-align: center;
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.02em;
     line-height: 1.2;
     color: #d9ecff;
-}
-
-.tf-slot[data-far] .tf-label {
-    color: #839cb5;
+    /* Legible where a tile sits over the disc's bright ring. */
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6);
 }

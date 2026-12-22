@@ -9,7 +9,7 @@ import {
     ORBIT_STEP, clamp, depthIndex, frontRestRect, layoutRing, lerp, mod, placeSlot, projectOnDisc, ramp, shadowRadius,
     type OrbitCamera,
 } from "./orbitMath";
-import { currentWord, emWidth } from "./stageWord";
+import { currentWord, emWidth, fillFlyWord, poseFlyWord, pullAngle } from "./stageWord";
 import type { OrbitStrings, Project, ShowcaseStrings } from "./types";
 import { useRingDrag } from "./useRingDrag";
 
@@ -280,7 +280,7 @@ const HeroStage = ({
                         y: word.rect.top + word.rect.height / 2 - box.top,
                         h: parseFloat(getComputedStyle(copy.querySelector("h1") ?? copy).fontSize),
                     };
-                    fly.textContent = word.text;
+                    fillFlyWord(fly, word.text);
                     m.from = word.text;
                     drive.current.words = [word.text, t.word];
                     wordEm = measure();
@@ -294,11 +294,16 @@ const HeroStage = ({
             const flight = ramp(p, 0.03, 0.34);
             const landed = ramp(p, 0.22, 0.36);
             if (slot && p < 0.4) {
-                const s = lerp(slot.h, size, flight) / 200; // .hero-fly is set at 200px
-                fly.style.transform =
-                    `translate3d(${lerp(slot.x, focus[0] * W, flight).toFixed(1)}px, ${lerp(slot.y, focus[1] * H, flight).toFixed(1)}px, 0) ` +
-                    `translate(-50%, -50%) scale(${s.toFixed(4)})`;
-                fly.style.opacity = String(ramp(p, 0.01, 0.05) * (1 - landed));
+                // Deforming on the way in (see poseFlyWord), so the shader's
+                // lensed word takes over from a word already in the hole's grip.
+                // The pull runs ahead of the flight: the word fades as it lands.
+                const pull = ramp(p, 0.03, 0.3);
+                poseFlyWord(
+                    fly, lerp(slot.x, focus[0] * W, flight), lerp(slot.y, focus[1] * H, flight),
+                    lerp(slot.h, size, flight) / 200, // .hero-fly is set at 200px
+                    pull, pullAngle(slot.x, slot.y, focus[0] * W, focus[1] * H, cam.roll, pull),
+                    ramp(p, 0.01, 0.05) * (1 - landed),
+                );
             } else fly.style.opacity = "0";
             if (strip) strip.style.opacity = slot ? String(1 - ramp(p, 0.01, 0.05)) : "";
 

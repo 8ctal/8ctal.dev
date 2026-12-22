@@ -38,6 +38,9 @@ const OrbitStatic = ({
     const ringRef = useRef<HTMLDivElement>(null);
     const cardRefs = useRef<(HTMLButtonElement | null)[]>(Array(n).fill(null));
     const slotRef = useRef<HTMLDivElement>(null);
+    /** Measures the card unit (--orbit-w) where the layout fills the screen; 0 elsewhere. */
+    const unitRef = useRef<HTMLSpanElement>(null);
+    const holeRef = useRef<HTMLImageElement>(null);
     /** The ring is at rest and in view: what TechFloaters waits for. */
     const [settled, setSettled] = useState(true);
     const [inView, setInView] = useState(false);
@@ -54,8 +57,15 @@ const OrbitStatic = ({
         const height = Math.min(H * 1.5, W * 1.05);
         // The front of a rolled ring is off to one side of the hole; the
         // ring shifts so the front card stays over its caption.
-        const cx = W / 2 - projectOnDisc(CAMERA, height, RING_RADIUS, 0).x;
-        const cy = H * 0.36;
+        const front = projectOnDisc(CAMERA, height, RING_RADIUS, 0);
+        const cx = W / 2 - front.x;
+        // Up to tablets the ring fills the screen between heading and caption
+        // (index.css): the tallest card (a phone, PHONE_CARD in
+        // phoneStageMath.ts, one card unit tall) rests right above the
+        // caption, wherever the hole has to go for that.
+        const unit = unitRef.current?.offsetWidth ?? 0;
+        const cy = unit ? H - unit / 2 - front.y - 12 : H * 0.36;
+        if (holeRef.current) holeRef.current.style.top = unit ? `${cy.toFixed(1)}px` : "";
         layoutRing(cardRefs.current, {
             cam: CAMERA, cx, cy, height,
             radius: RING_RADIUS, pos: motion.current.pos, emerge: 1, slots: n,
@@ -141,9 +151,10 @@ const OrbitStatic = ({
     }, [draw]);
 
     return (
-        <section id="work" className="orbit-static">
+        <section id="work" className="orbit-static" data-in-view={inView}>
             <TitleHeader title={showcase.title} sub={showcase.sub} />
             <div
+                className="orbit-static-body"
                 role="group"
                 aria-roledescription="carousel"
                 aria-label={t.region}
@@ -156,10 +167,12 @@ const OrbitStatic = ({
                     <img
                         src="/images/hero-blackhole-mobile.jpg"
                         alt=""
+                        ref={holeRef}
                         className="orbit-static-hole"
                         loading="lazy"
                         draggable={false}
                     />
+                    <span ref={unitRef} className="orbit-static-unit" aria-hidden="true" />
                     {projects.map((project, index) =>
                         Math.abs(ringOffset(index, active, n)) <= 2 ? (
                             <OrbitCard

@@ -12,7 +12,7 @@ import {
     CLOSE, ORBIT_CAM, RING_RADIUS, STILL_H, STILL_W, WIDE, WORDPOSE, WORD_BAND, WORD_ROLLS, WORD_WIDTH,
     holeRadius, lensSpread, orbitFrame, orbitPose, stillScale, wordSlug, type StillPose,
 } from "./phoneStageMath";
-import { currentWord, emWidth } from "./stageWord";
+import { currentWord, emWidth, fillFlyWord, poseFlyWord, pullAngle } from "./stageWord";
 import type { OrbitStrings, Project, ShowcaseStrings } from "./types";
 import { useRingDrag } from "./useRingDrag";
 
@@ -60,9 +60,8 @@ type PhoneStageProps = {
     sliderWords: string[];
 };
 
-/** Where a still's hole lands when the still just covers the screen. */
-function coverAt(pose: StillPose, W: number, H: number): [number, number] {
-    const s = stillScale(W, H);
+/** Where a still's hole lands when the still, drawn at scale `s`, is centred on a W×H screen. */
+function coverAt(pose: StillPose, W: number, H: number, s: number): [number, number] {
     return [(W - STILL_W * s) / 2 + pose.focus[0] * STILL_W * s, (H - STILL_H * s) / 2 + pose.focus[1] * STILL_H * s];
 }
 
@@ -137,7 +136,8 @@ const PhoneStage = ({
         pos: null as number | null,
         front: initialIndex,
         raw: 0,
-        H: 1,
+        /** Scroll unit: one small-viewport height, which the address bar never changes. */
+        U: 1,
         phase: "",
         settled: false,
     });
@@ -146,7 +146,7 @@ const PhoneStage = ({
         const track = trackRef.current;
         if (!track) return;
         window.scrollTo({
-            top: track.getBoundingClientRect().top + window.scrollY + vh * motion.current.H,
+            top: track.getBoundingClientRect().top + window.scrollY + vh * motion.current.U,
             behavior: "instant",
         });
     }, []);
@@ -208,7 +208,16 @@ const PhoneStage = ({
 
         const m = motion.current;
         let W = stage.offsetWidth;
-        m.H = stage.offsetHeight;
+        // The stage is as tall as the largest viewport, so no strip of the
+        // page shows under it when the address bar hides; the layout follows
+        // the height actually visible now (the caption sits on its bottom).
+        let SH = stage.offsetHeight;
+        let H = Math.min(window.innerHeight, SH);
+        const work = track.querySelector<HTMLElement>("#work");
+        const unit = () => (work ? work.offsetTop / INTRO : SH);
+        m.U = unit();
+        /** Scroll offset, in units, at which the stage lets go. */
+        let end = (track.offsetHeight - SH) / m.U;
         let raf = 0;
         let onScreen = false;
         let last = 0;
@@ -287,8 +296,8 @@ const PhoneStage = ({
         const shown: Record<string, boolean> = {};
 
         const readScroll = () => {
-            m.raw = -track.getBoundingClientRect().top / m.H;
-            const pin = m.raw <= 0 ? "before" : m.raw >= total - 1 ? "after" : "during";
+            m.raw = -track.getBoundingClientRect().top / m.U;
+            const pin = m.raw <= 0 ? "before" : m.raw >= end ? "after" : "during";
             if (stage.dataset.pin !== pin) stage.dataset.pin = pin;
         };
 
@@ -296,7 +305,6 @@ const PhoneStage = ({
             raf = 0;
             const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
             last = now;
-            const H = m.H;
             let busy = false;
 
             /* scroll → timeline ------------------------------------------- */
@@ -333,12 +341,13 @@ const PhoneStage = ({
             const ease = ramp(p, 0.22, 0.31);
             const back = ramp(p, 0.64, 0.96);
             const cam = mixPose(mixPose(mixPose(WIDE, CLOSE, fall), WORDPOSE, ease), ORBIT_CAM, back);
-            const s0 = stillScale(W, H);
+            // Scaled to cover the whole stage, address bar or not.
+            const s0 = stillScale(W, SH);
             const frameH = STILL_H * s0;
-            const orbitAt = orbitFrame(W, H);
-            const wideAt = coverAt(WIDE, W, H);
-            const closeAt = coverAt(CLOSE, W, H);
-            const wordAt = coverAt(WORDPOSE, W, H);
+            const orbitAt = orbitFrame(W, H, frameH);
+            const wideAt = coverAt(WIDE, W, H, s0);
+            const closeAt = coverAt(CLOSE, W, H, s0);
+            const wordAt = coverAt(WORDPOSE, W, H, s0);
             const travel = ramp(p, 0.02, 0.26);
             const hx = lerp(lerp(lerp(wideAt[0], closeAt[0], travel), wordAt[0], ease), orbitAt.x, back);
             const hy = lerp(lerp(lerp(wideAt[1], closeAt[1], travel), wordAt[1], ease), orbitAt.y, back);
@@ -394,7 +403,7 @@ const PhoneStage = ({
                         y: word.rect.top + word.rect.height / 2 - box.top,
                         h: parseFloat(getComputedStyle(copy.querySelector("h1") ?? copy).fontSize),
                     };
-                    fly.textContent = word.text;
+                    fillFlyWord(fly, word.text);
                     flyEm = emWidth(word.text);
                     pick(word.text);
                 }
@@ -446,11 +455,14 @@ const PhoneStage = ({
                 (img.parentElement as HTMLElement).style.opacity = o.toFixed(3);
             });
             if (slot && handoff < 1) {
-                const sc = lerp(slot.h, size, flight) / 200; // .hero-fly is set at 200px
-                fly.style.transform =
-                    `translate3d(${lerp(slot.x, hx, flight).toFixed(1)}px, ${lerp(slot.y, hy, flight).toFixed(1)}px, 0) ` +
-                    `translate(-50%, -50%) scale(${sc.toFixed(4)})`;
-                fly.style.opacity = String(ramp(p, 0.01, 0.05) * (1 - ramp(p, 0.27, 0.34)));
+                // It feels the hole on the way: blurs, glows, parts its colours
+                // and stretches along the pull, so it arrives already deforming.
+                poseFlyWord(
+                    fly, lerp(slot.x, hx, flight), lerp(slot.y, hy, flight),
+                    lerp(slot.h, size, flight) / 200, // .hero-fly is set at 200px
+                    flight, pullAngle(slot.x, slot.y, hx, hy, cam.roll, flight),
+                    ramp(p, 0.01, 0.05) * (1 - ramp(p, 0.27, 0.34)),
+                );
             } else fly.style.opacity = "0";
             if (strip) strip.style.opacity = slot ? String(1 - ramp(p, 0.01, 0.05)) : "";
 
@@ -502,15 +514,20 @@ const PhoneStage = ({
             wake();
         };
         const onResize = () => {
-            // Small-viewport units do not move when the address bar does, so
-            // most resize events on a phone change nothing here.
-            const w = stage.offsetWidth;
-            const h = stage.offsetHeight;
-            if (w === W && h === m.H) return;
+            // The address bar coming and going only moves the layout (one
+            // frame); the scroll unit, and so the track, stays as it was
+            // unless the screen itself changed (a rotation).
             const { raw } = m;
-            W = w;
-            m.H = h;
-            if (raw > 0 && raw < total - 1) scrollToOffset(raw);
+            W = stage.offsetWidth;
+            SH = stage.offsetHeight;
+            H = Math.min(window.innerHeight, SH);
+            const u = unit();
+            end = (track.offsetHeight - SH) / u;
+            if (u !== m.U) {
+                m.U = u;
+                if (raw > 0 && raw < end) scrollToOffset(raw);
+            }
+            m.settled = false; // places the front slot again
             readScroll();
             wake();
         };
@@ -545,7 +562,8 @@ const PhoneStage = ({
             id="hero"
             ref={trackRef}
             className="hero-track hero-track--phone"
-            style={{ height: `${total * 100}svh` }}
+            // The last screen is a large-viewport one: the stage's own height.
+            style={{ height: `calc(${(total - 1) * 100}svh + 100lvh)` }}
         >
             <div id="work" className="absolute left-0" style={{ top: `${INTRO * 100}svh` }} />
 
