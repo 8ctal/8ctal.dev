@@ -11,6 +11,7 @@ import {
     techStackIcons as techStackIconsRaw,
     words as wordsRaw,
 } from "../constants";
+import { aiSkills as aiSkillsRaw } from "../constants/aiSkills";
 import { blogPosts as blogPostsRaw } from "../constants/blog";
 import { ui } from "../constants/ui";
 
@@ -91,6 +92,7 @@ export const LanguageProvider = ({ children }) => {
             expCards: localizeList(expCardsRaw, language),
             certifications: localizeList(certificationsRaw, language),
             projects: localizeList(projectsRaw, language),
+            aiSkills: localizeList(aiSkillsRaw, language),
             blogPosts,
             getBlogPost: (slug) => blogPosts.find((post) => post.slug === slug),
             // Blog posts store only `dateISO` (see constants/blog.js) so the

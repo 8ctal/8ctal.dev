@@ -71,6 +71,18 @@ export const ui = {
       title: "Habilidades clave y tecnologías",
       sub: "Lo que puedo aportar",
     },
+    aiDev: {
+      title: "Desarrollo nativo con IA",
+      sub: "Desarrollo con IA",
+      intro: "Cómo trabajo con agentes de IA, de la meta al deploy.",
+      region: "Habilidades de desarrollo con IA",
+      chapters: "Capítulos",
+      chapterOf: (n, total) => `${n} de ${total}`,
+      skip: "Saltar esta sección",
+      prev: "Capítulo anterior",
+      next: "Capítulo siguiente",
+      hint: "Desplázate para avanzar",
+    },
     testimonials: {
       title: "¿Que dicen de mí?",
       sub: "Opiniones de mis clientes",
@@ -226,6 +238,18 @@ export const ui = {
     techStack: {
       title: "Key skills & technologies",
       sub: "What I bring to the table",
+    },
+    aiDev: {
+      title: "AI-native development",
+      sub: "Building with AI",
+      intro: "How I work with AI agents, from goal to deploy.",
+      region: "AI development skills",
+      chapters: "Chapters",
+      chapterOf: (n, total) => `${n} of ${total}`,
+      skip: "Skip this section",
+      prev: "Previous chapter",
+      next: "Next chapter",
+      hint: "Scroll to advance",
     },
     testimonials: {
       title: "What do people say about me?",

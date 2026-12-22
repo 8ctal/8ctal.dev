@@ -91,26 +91,55 @@ const CertificationGrid = ({ items, labels, variant = "sheet" }: Props) => {
                 ))}
             </ul>
 
-            {selected &&
-                (variant === "expand" && originRef.current ? (
-                    <CertificationExpand
-                        key={certKey(selected)}
-                        cert={selected}
-                        labels={labels}
-                        origin={originRef.current}
-                        onClosed={onClosed}
-                    />
-                ) : (
-                    <CertificationSheet
-                        key={certKey(selected)}
-                        cert={selected}
-                        labels={labels}
-                        onClosed={onClosed}
-                    />
-                ))}
+            {selected && (
+                <CertificationDetail
+                    key={certKey(selected)}
+                    cert={selected}
+                    labels={labels}
+                    variant={variant}
+                    origin={originRef.current ? tileOrigin(originRef.current) : null}
+                    onClosed={onClosed}
+                />
+            )}
         </>
     );
 };
+
+/**
+ * Where the expand panel grows from and shrinks back into: a rectangle read
+ * at open and at close (the thing may have moved), and optionally the
+ * element to mark `data-expanded` meanwhile (the grid hides its tile).
+ */
+export type DetailOrigin = {
+    rect: () => DOMRect;
+    el?: HTMLElement | null;
+};
+
+const tileOrigin = (button: HTMLButtonElement): DetailOrigin => ({
+    rect: () => (button.querySelector(".cert-grid-tile") ?? button).getBoundingClientRect(),
+    el: button,
+});
+
+type DetailEntryProps = {
+    cert: Certification;
+    labels: CertificationGridLabels;
+    variant: "sheet" | "expand";
+    origin: DetailOrigin | null;
+    onClosed: () => void;
+};
+
+/**
+ * One certificate's details, as the grid opens them: the panel growing out
+ * of `origin` on desktop, the bottom sheet on phones. `origin` returns a
+ * rectangle on screen rather than an element, so anything can open it. Key
+ * it by certificate.
+ */
+export const CertificationDetail = ({ cert, labels, variant, origin, onClosed }: DetailEntryProps) =>
+    variant === "expand" && origin ? (
+        <CertificationExpand cert={cert} labels={labels} origin={origin} onClosed={onClosed} />
+    ) : (
+        <CertificationSheet cert={cert} labels={labels} onClosed={onClosed} />
+    );
 
 const SCROLL_AREA = ".cert-expand-body, .cert-sheet-body";
 const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
@@ -391,7 +420,7 @@ const CertificationSheet = ({ cert, labels, onClosed }: SheetProps) => {
     );
 };
 
-type ExpandProps = SheetProps & { origin: HTMLButtonElement };
+type ExpandProps = SheetProps & { origin: DetailOrigin };
 
 // The transform that puts an element laid out at `to` over the rect `from`
 // (transform-origin 0 0).
@@ -421,10 +450,7 @@ const CertificationExpand = ({ cert, labels, origin, onClosed }: ExpandProps) =>
         onClosedRef.current = onClosed;
     }, [onClosed]);
 
-    const tileRect = useCallback(
-        () => (origin.querySelector(".cert-grid-tile") ?? origin).getBoundingClientRect(),
-        [origin]
-    );
+    const tileRect = useCallback(() => origin.rect(), [origin]);
 
     const fades = () => [...(panelRef.current?.querySelectorAll<HTMLElement>(".cert-expand-fade") ?? [])];
 
@@ -469,7 +495,7 @@ const CertificationExpand = ({ cert, labels, origin, onClosed }: ExpandProps) =>
     // Runs after useModal's layout effect, so the scroll lock (and the
     // scrollbar gutter) are already in place when the tile is measured.
     useLayoutEffect(() => {
-        origin.setAttribute("data-expanded", "");
+        origin.el?.setAttribute("data-expanded", "");
         const surface = surfaceRef.current;
         const logo = logoRef.current;
         const started: Animation[] = [];
@@ -498,7 +524,7 @@ const CertificationExpand = ({ cert, labels, origin, onClosed }: ExpandProps) =>
             // Cancelled so a re-run (StrictMode mounts twice in dev) measures
             // the panel untransformed instead of from the tile.
             started.forEach((a) => a.cancel());
-            origin.removeAttribute("data-expanded");
+            origin.el?.removeAttribute("data-expanded");
         };
         // Only on mount: the panel opens once per instance (keyed by cert).
         // eslint-disable-next-line react-hooks/exhaustive-deps

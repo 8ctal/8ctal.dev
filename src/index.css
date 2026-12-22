@@ -1758,6 +1758,33 @@ html.is-booting {
   }
 }
 
+/* The glass cube's hover label (components/ai/GlassCube.tsx). */
+.glass-cube-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  max-width: 15rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid var(--color-glass-border);
+  border-radius: 9999px;
+  background: rgba(14, 14, 16, 0.86);
+  padding: 0.3rem 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-white-50);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.glass-cube-label[data-show] {
+  opacity: 1;
+}
+
+
 /* The orbit's controls row ends in the same bottom-right corner as the
    floating CV button (FloatingCVButton.jsx), so while the ring is pinned on
    screen the button steps aside. Only the inner link is touched: the
@@ -1771,4 +1798,475 @@ html:has(.orbit-static[data-in-view="true"]) .cv-btn {
   opacity: 0;
   transform: scale(0.8);
   pointer-events: none;
+}
+
+/* AI-native development, told by the particle agent (AgenticSkills.jsx,
+   components/ai/AgentChapters.tsx). */
+.ai-intro {
+  max-width: 36rem;
+  margin: 1.25rem auto 0;
+  text-align: center;
+  color: var(--color-blue-50);
+}
+
+/* Desktop: held in place from AgentChapters.tsx's scroll listener, the same
+   way as .hero-stage (sticky never engages here). */
+.ai-track {
+  position: relative;
+  margin-top: 2.5rem;
+}
+
+.ai-stage {
+  --ai-pad: 5rem;
+  --ai-rail: 14rem;
+  --ai-text: min(28rem, 32vw);
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+  overflow: hidden;
+  background: #000;
+}
+
+.ai-stage[data-pin="during"] {
+  position: fixed;
+}
+
+.ai-stage[data-pin="after"] {
+  inset: auto 0 0;
+}
+
+/* The box the figure is fitted to: the space between the rail and the text,
+   never so tall that its shoulders reach under either. */
+.ai-figure-slot {
+  top: 50%;
+  left: calc(var(--ai-pad) + var(--ai-rail));
+  right: calc(var(--ai-pad) + var(--ai-text));
+  height: min(68vh, calc((100vw - 2 * var(--ai-pad) - var(--ai-rail) - var(--ai-text)) * 0.92));
+  transform: translateY(-46%);
+}
+
+.ai-rail {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: var(--ai-pad);
+  width: var(--ai-rail);
+  transform: translateY(-50%);
+  padding-left: 1.25rem;
+}
+
+.ai-rail-track {
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: 0;
+  width: 1px;
+  background: var(--color-glass-border);
+}
+
+.ai-rail-track > span {
+  position: absolute;
+  inset: 0;
+  background: var(--color-white-50);
+  transform: scaleY(0);
+  transform-origin: top;
+}
+
+.ai-rail ol,
+.ai-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.ai-rail button,
+.ai-list button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.375rem 0;
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--color-blue-50);
+  transition: color 0.3s, transform 0.3s;
+}
+
+.ai-rail button:hover,
+.ai-list button:hover,
+.ai-rail button:focus-visible,
+.ai-list button:focus-visible {
+  color: #fff;
+  transform: translateX(3px);
+}
+
+.ai-rail button[aria-current],
+.ai-list button[aria-current] {
+  color: var(--color-white-50);
+}
+
+.ai-rail-num {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.ai-rail button[aria-current] .ai-rail-num,
+.ai-list button[aria-current] .ai-rail-num {
+  opacity: 1;
+}
+
+.ai-rail-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Every chapter sits in the same grid cell: the box is as tall as the
+   longest one, so changing chapter never resizes it. */
+.ai-copy {
+  display: grid;
+}
+
+.ai-stage .ai-copy {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: var(--ai-pad);
+  width: var(--ai-text);
+  transform: translateY(-50%);
+}
+
+.ai-chapter {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 18px, 0);
+  transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s linear 0.35s;
+}
+
+.ai-chapter[data-active] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.55s ease 0.1s, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.1s, visibility 0s;
+}
+
+.ai-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-blue-50);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-kicker-state {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--color-black-50);
+  border-radius: 9999px;
+  background: var(--color-black-200);
+  color: var(--color-white-50);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.ai-title {
+  font-size: clamp(1.5rem, 2.4vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--color-white-50);
+  text-wrap: balance;
+}
+
+.ai-line {
+  color: #fff;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.ai-hint,
+.ai-skip {
+  position: absolute;
+  z-index: 1;
+  bottom: 2.25rem;
+  font-size: 0.875rem;
+  color: var(--color-blue-50);
+}
+
+.ai-hint {
+  left: 50%;
+  transform: translateX(-50%);
+  transition: opacity 0.4s;
+}
+
+.ai-hint[data-hidden] {
+  opacity: 0;
+}
+
+.ai-skip {
+  left: var(--ai-pad);
+  padding: 0.5rem 0;
+  transition: color 0.3s;
+}
+
+.ai-skip:hover,
+.ai-skip:focus-visible {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Phones, tablets and reduced motion: one chapter at a time. */
+.ai-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 2rem auto 0;
+  padding: 0 1.25rem;
+  max-width: 40rem;
+}
+
+.ai-stepper-figure {
+  position: relative;
+  height: 300px;
+  touch-action: pan-y;
+}
+
+.ai-stepper-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.ai-copy--stepper {
+  touch-action: pan-y;
+}
+
+.ai-copy--stepper .ai-title {
+  font-size: 1.5rem;
+}
+
+.ai-copy--stepper .ai-line {
+  font-size: 1rem;
+}
+
+.ai-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ai-arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--color-glass-border);
+  background: linear-gradient(180deg, var(--color-glass-200) 0%, var(--color-glass-100) 100%);
+  box-shadow: inset 0 1px 0 0 rgba(217, 236, 255, 0.22), 0 8px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(24px) saturate(150%);
+  color: var(--color-white-50);
+  transition: color 0.3s, transform 0.3s, opacity 0.3s;
+}
+
+.ai-arrow svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ai-arrow:hover:not(:disabled),
+.ai-arrow:focus-visible {
+  color: #fff;
+  transform: scale(1.06);
+}
+
+.ai-arrow:disabled {
+  opacity: 0.35;
+}
+
+.ai-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+/* A 24px hit area round a 6px dot. */
+.ai-dots button {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.ai-dots button::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-glass-border-strong);
+  transform: translate(-50%, -50%);
+  transition: background 0.3s, transform 0.3s;
+}
+
+.ai-dots button[aria-current]::after {
+  background: var(--color-white-50);
+  transform: translate(-50%, -50%) scale(1.5);
+}
+
+@media (min-width: 641px) {
+  .ai-stepper-figure {
+    height: 400px;
+  }
+}
+
+/* Wide screens with reduced motion: the figure beside the chapter list. */
+.ai-stepper[data-wide] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 3rem;
+  max-width: 72rem;
+  padding: 0 2.5rem;
+}
+
+.ai-stepper[data-wide] .ai-stepper-figure {
+  height: 520px;
+}
+
+.ai-stepper[data-wide] .ai-stepper-side {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  column-gap: 2.5rem;
+  row-gap: 1.25rem;
+}
+
+.ai-stepper[data-wide] .ai-list {
+  grid-row: span 2;
+}
+
+/* While the AI chapters are pinned, the floating CV button steps aside, as it
+   does for the project orbit: it sat over the chapter text on laptops. */
+html:has(.ai-stage[data-pin="during"]) .cv-btn {
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+}
+
+/* The figure's box in the stepper: pushed down so the hem, where the body
+   fades out, runs off the bottom instead of leaving a dark band. */
+.ai-stepper-slot {
+  left: 0;
+  right: 0;
+  top: 4%;
+  height: 104%;
+}
+
+/* 360px phones: nine 24px dots and two arrows do not fit in one row. */
+@media (max-width: 380px) {
+  .ai-dots button {
+    width: 1.125rem;
+  }
+}
+
+/* Phones: the floating CV button tucks away while the page scrolls down
+   (FloatingCVButton.jsx sets .is-tucked), so it never covers what is being
+   read. Only the inner link moves: the wrapper's opacity belongs to its
+   pop-in animation's fill. */
+.cv-animated-div.is-tucked .cv-btn {
+  opacity: 0;
+  transform: translateY(1.25rem) scale(0.85);
+  pointer-events: none;
+}
+
+/* Phones: the scene is the hero. It takes the screen's whole width (the
+   tiles are full size, and a ring round the head needs it) and room above
+   for the tiles that pass over the head; its height leaves the controls,
+   the title and the line on the same screen (360x640 included). */
+@media (max-width: 640px) {
+  .ai-intro {
+    display: none;
+  }
+
+  .ai-stepper {
+    gap: 0.75rem;
+    margin-top: 0;
+  }
+
+  .ai-stepper-figure {
+    margin: 4.5rem -1.25rem 0;
+    height: clamp(270px, calc(100svh - 320px), 430px);
+  }
+
+  .ai-stepper-side {
+    gap: 0.875rem;
+  }
+
+  .ai-copy--stepper .ai-chapter {
+    gap: 0.5rem;
+  }
+
+  .ai-copy--stepper .ai-title {
+    font-size: 1.3125rem;
+  }
+
+  .ai-copy--stepper .ai-line {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+}
+
+/* The harness chapter's glass cube, behind the figure (desktop only). Its
+   canvas is opaque black, so screen blending leaves only its light. */
+.ai-cube {
+  position: absolute;
+  container-type: size;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  /* `scale`, not transform: the slot's own translate must stay. */
+  scale: 0.82;
+  transition: opacity 0.7s ease, scale 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ai-cube[data-shown] {
+  opacity: 0.7;
+  scale: 1;
+}
+
+/* Its blocks are lit by the scene's beat, not pointed at: no name label. */
+.ai-cube .glass-cube-label {
+  display: none;
+}
+
+.ai-cube > * {
+  position: absolute;
+  left: 50%;
+  /* Round his head: the model inside its harness. The canvas's dark room and
+     pedestal fade out at the edges. */
+  top: 30cqh;
+  width: 84cqh !important;
+  height: 84cqh !important;
+  min-height: 0 !important;
+  margin: -42cqh 0 0 -42cqh;
+  -webkit-mask-image: radial-gradient(circle at 50% 44%, #000 34%, transparent 62%);
+  mask-image: radial-gradient(circle at 50% 44%, #000 34%, transparent 62%);
 }

@@ -1,0 +1,1274 @@
+/* The scenes around the particle agent (AgentScene.tsx). Places and sizes are
+   set in px by the layout (tiles at the site's standard tile size, `--T`);
+   the distances a prop travels come in as CSS variables (--fx/--fy "from",
+   --tx/--ty "to", and so on). Only transform and opacity animate. An
+   element's plain style is its pose in the still picture (reduced motion);
+   the keyframes are the loop. */
+
+.as-scene {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  --ease: cubic-bezier(0.45, 0, 0.25, 1);
+}
+
+.as-at {
+  position: absolute;
+  animation-duration: var(--dur);
+  animation-timing-function: var(--ease);
+  animation-delay: var(--delay, 0s);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+.as-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* A soft round light behind a prop. */
+.as-glow {
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(156, 194, 255, 0.5) 0%, rgba(82, 174, 255, 0.16) 38%, transparent 70%);
+}
+
+.as-ring {
+  border-radius: 9999px;
+  border: 1px solid rgba(217, 236, 255, 0.55);
+}
+
+.as-line {
+  position: absolute;
+  height: 1.5px;
+  margin-top: -0.75px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent 0%, rgba(217, 236, 255, 0.75) 45%, rgba(217, 236, 255, 0.9) 100%);
+  animation-duration: var(--dur);
+  animation-timing-function: var(--ease);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+/* A scrap of the brief: a card at least as big as a tile. */
+.as-paper {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--T) * 0.12);
+  padding: 0 calc(var(--T) * 0.16);
+  border-radius: calc(var(--T) * 0.1);
+  background: linear-gradient(180deg, #e9f3ff, #c9d9ea);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+.as-paper i {
+  display: block;
+  height: calc(var(--T) * 0.07);
+  border-radius: 9999px;
+  background: #7e93aa;
+}
+
+.as-paper i:nth-child(2) {
+  width: 75%;
+}
+
+.as-paper i:nth-child(3) {
+  width: 55%;
+}
+
+/* ── 1. A goal appears ─────────────────────────────────────────────── */
+
+.s1-goal {
+  animation-name: as-s1-goal;
+}
+
+@keyframes as-s1-goal {
+  0% {
+    opacity: 0;
+    transform: translate(calc(var(--T) * 0.9), calc(var(--T) * -0.6)) scale(0.4);
+  }
+  12%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+.s1-ring {
+  opacity: 0.4;
+  transform: scale(1.2);
+  animation-name: as-s1-ring;
+}
+
+.s1-ring--late {
+  opacity: 0;
+  animation-delay: 0.9s;
+}
+
+@keyframes as-s1-ring {
+  0%,
+  14% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  18% {
+    opacity: 0.8;
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.s1-tether {
+  opacity: 0.6;
+  animation-name: as-s1-tether;
+}
+
+@keyframes as-s1-tether {
+  0%,
+  14% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  26%,
+  52% {
+    opacity: 0.6;
+    transform: scaleX(1);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+/* ── 2. Choosing the tool ─────────────────────────────────────────── */
+
+.s2-orbit {
+  animation: as-spin 32s linear infinite;
+}
+
+.s2-slot {
+  opacity: 0.92;
+}
+
+.s2-counter {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: as-spin 32s linear infinite reverse;
+}
+
+@keyframes as-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.s2-glow {
+  opacity: 0.8;
+  animation-name: as-s2-glow;
+}
+
+@keyframes as-s2-glow {
+  0%,
+  12% {
+    opacity: 0;
+  }
+  18%,
+  30% {
+    opacity: 0.7;
+  }
+  36%,
+  52% {
+    opacity: 0;
+  }
+  58%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.s2-a {
+  opacity: 0;
+  animation-name: as-s2-a;
+}
+
+@keyframes as-s2-a {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.7);
+  }
+  6% {
+    opacity: 1;
+    transform: translate(var(--fx), var(--fy)) scale(0.7);
+  }
+  16%,
+  30% {
+    opacity: 1;
+    transform: none;
+  }
+  40% {
+    opacity: 1;
+    transform: translate(var(--ex), var(--ey)) scale(0.7) rotate(25deg);
+  }
+  45%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--ex), var(--ey)) scale(0.7) rotate(25deg);
+  }
+}
+
+.s2-ax {
+  opacity: 0;
+  animation-name: as-s2-ax;
+}
+
+@keyframes as-s2-ax {
+  0%,
+  20% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  23%,
+  31% {
+    opacity: 1;
+    transform: none;
+  }
+  35%,
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+.s2-b {
+  animation-name: as-s2-b;
+}
+
+@keyframes as-s2-b {
+  0%,
+  44% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(var(--fx), var(--fy)) scale(0.7);
+  }
+  58%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+.s2-bcheck {
+  animation-name: as-s2-bcheck;
+}
+
+@keyframes as-s2-bcheck {
+  0%,
+  62% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  68%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* ── 3. Reading the brief ─────────────────────────────────────────── */
+
+.s3-good {
+  opacity: 0;
+  animation-name: as-s3-good;
+}
+
+@keyframes as-s3-good {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) rotate(-30deg) scale(0.8);
+  }
+  6% {
+    opacity: 1;
+  }
+  24%,
+  40% {
+    opacity: 1;
+    transform: rotate(-4deg);
+  }
+  46%,
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+.s3-noise {
+  opacity: 0.25;
+  transform: translateY(calc(var(--fall) * 0.35)) rotate(40deg);
+  animation-name: as-s3-noise;
+}
+
+@keyframes as-s3-noise {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) rotate(30deg) scale(0.8);
+  }
+  6% {
+    opacity: 1;
+  }
+  24%,
+  36% {
+    opacity: 1;
+    transform: rotate(6deg);
+  }
+  42% {
+    opacity: 0.35;
+    transform: translateY(calc(var(--T) * 0.2)) rotate(20deg);
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: translateY(var(--fall)) rotate(70deg);
+  }
+}
+
+.s3-card {
+  animation-name: as-s3-card;
+}
+
+@keyframes as-s3-card {
+  0%,
+  40% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.8);
+  }
+  46% {
+    opacity: 1;
+  }
+  56% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  60%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* ── 4. The harness ───────────────────────────────────────────────── */
+
+.s4-frame {
+  border-radius: calc(var(--T) * 0.35);
+  border: 1px solid rgba(217, 236, 255, 0.22);
+  animation-name: as-s4-frame;
+}
+
+@keyframes as-s4-frame {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  10%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+.s4-spoke {
+  opacity: 0.18;
+  background: linear-gradient(90deg, rgba(217, 236, 255, 0.9), rgba(217, 236, 255, 0.15));
+  animation-name: as-s4-spoke;
+  animation-delay: calc(var(--i) * var(--dur) / 5);
+}
+
+@keyframes as-s4-spoke {
+  0%,
+  100% {
+    opacity: 0.14;
+  }
+  4%,
+  16% {
+    opacity: 0.85;
+  }
+  22% {
+    opacity: 0.14;
+  }
+}
+
+.s4-tile {
+  opacity: 0.75;
+  animation-name: as-s4-lit;
+  animation-delay: calc(var(--i) * var(--dur) / 5);
+}
+
+.s4-tile.s4-first {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+@keyframes as-s4-lit {
+  0%,
+  100% {
+    transform: none;
+    opacity: 0.75;
+  }
+  4%,
+  16% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  22% {
+    transform: none;
+    opacity: 0.75;
+  }
+}
+
+.s4-halo {
+  opacity: 0;
+  animation-name: as-s4-halo;
+  animation-delay: calc(var(--i) * var(--dur) / 5);
+}
+
+.s4-halo.s4-first {
+  opacity: 1;
+}
+
+@keyframes as-s4-halo {
+  0%,
+  22%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  16% {
+    opacity: 1;
+  }
+}
+
+/* ── 5. Delegation ────────────────────────────────────────────────── */
+
+.s5-mini {
+  animation-name: as-s5-mini;
+}
+
+/* The right helper started a beat later. */
+.s5-r .s5-mini {
+  animation-name: as-s5-mini-r;
+}
+
+@keyframes as-s5-mini {
+  0%,
+  10% {
+    opacity: 0;
+    transform: translate(var(--fx), 0) scale(0.3);
+  }
+  22%,
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  82%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--fx), calc(var(--T) * -0.3)) scale(0.3);
+  }
+}
+
+@keyframes as-s5-mini-r {
+  0%,
+  14% {
+    opacity: 0;
+    transform: translate(var(--fx), 0) scale(0.3);
+  }
+  26%,
+  76% {
+    opacity: 1;
+    transform: none;
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--fx), calc(var(--T) * -0.3)) scale(0.3);
+  }
+}
+
+.s5-task {
+  animation-name: as-s5-task;
+}
+
+@keyframes as-s5-task {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.4);
+  }
+  5% {
+    opacity: 1;
+    transform: translate(var(--fx), var(--fy));
+  }
+  20%,
+  54% {
+    opacity: 1;
+    transform: none;
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+.s5-r .s5-task {
+  animation-name: as-s5-task-r;
+}
+
+@keyframes as-s5-task-r {
+  0%,
+  4% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.4);
+  }
+  9% {
+    opacity: 1;
+    transform: translate(var(--fx), var(--fy));
+  }
+  24%,
+  66% {
+    opacity: 1;
+    transform: none;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+.s5-bar {
+  border-radius: 9999px;
+  background: rgba(217, 236, 255, 0.16);
+  overflow: hidden;
+  animation-name: as-s5-barbox;
+}
+
+.s5-r .s5-bar {
+  animation-name: as-s5-barbox-r;
+}
+
+@keyframes as-s5-barbox {
+  0%,
+  18%,
+  80%,
+  100% {
+    opacity: 0;
+  }
+  24%,
+  72% {
+    opacity: 1;
+  }
+}
+
+@keyframes as-s5-barbox-r {
+  0%,
+  22%,
+  84%,
+  100% {
+    opacity: 0;
+  }
+  28%,
+  76% {
+    opacity: 1;
+  }
+}
+
+.s5-bar i {
+  display: block;
+  height: 100%;
+  background: #d9ecff;
+  transform-origin: 0 50%;
+  transform: scaleX(0.55);
+  animation: as-s5-fill var(--dur) linear infinite both;
+}
+
+.s5-r .s5-bar i {
+  transform: scaleX(0.35);
+  animation-name: as-s5-fill-r;
+}
+
+@keyframes as-s5-fill {
+  0%,
+  24% {
+    transform: scaleX(0);
+  }
+  54%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes as-s5-fill-r {
+  0%,
+  28% {
+    transform: scaleX(0);
+  }
+  66%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.s5-done {
+  opacity: 0;
+  animation-name: as-s5-done;
+}
+
+.s5-r .s5-done {
+  animation-name: as-s5-done-r;
+}
+
+@keyframes as-s5-done {
+  0%,
+  54% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  57%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 0.9;
+    transform: translate(var(--tx), var(--ty)) scale(0.6);
+  }
+  83%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.6);
+  }
+}
+
+@keyframes as-s5-done-r {
+  0%,
+  66% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  69%,
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 0.9;
+    transform: translate(var(--tx), var(--ty)) scale(0.6);
+  }
+  83%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.6);
+  }
+}
+
+.s5-merge {
+  opacity: 0;
+  animation-name: as-s5-merge;
+}
+
+@keyframes as-s5-merge {
+  0%,
+  79% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  84% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  88%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* ── 6. Human approval ────────────────────────────────────────────── */
+
+.s6-door {
+  border-radius: calc(var(--T) * 0.08);
+  border: 1px solid rgba(217, 236, 255, 0.35);
+  background: linear-gradient(180deg, rgba(217, 236, 255, 0.16), rgba(217, 236, 255, 0.05));
+  animation-name: as-s6-top;
+}
+
+.s6-door--bottom {
+  animation-name: as-s6-bottom;
+}
+
+@keyframes as-s6-top {
+  0%,
+  50%,
+  92%,
+  100% {
+    transform: none;
+  }
+  56%,
+  82% {
+    transform: translateY(calc(var(--open) * -1));
+  }
+}
+
+@keyframes as-s6-bottom {
+  0%,
+  50%,
+  92%,
+  100% {
+    transform: none;
+  }
+  56%,
+  82% {
+    transform: translateY(var(--open));
+  }
+}
+
+.s6-rocket {
+  animation-name: as-s6-rocket;
+}
+
+@keyframes as-s6-rocket {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.5);
+  }
+  6% {
+    opacity: 1;
+  }
+  18%,
+  54% {
+    opacity: 1;
+    transform: none;
+  }
+  64% {
+    opacity: 1;
+    transform: translate(var(--gx), var(--gy)) rotate(-10deg);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(var(--ux), var(--uy)) rotate(-30deg) scale(0.8);
+  }
+  84%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--ux), var(--uy)) rotate(-30deg) scale(0.8);
+  }
+}
+
+.s6-wait {
+  opacity: 0.5;
+  animation-name: as-s6-wait;
+}
+
+@keyframes as-s6-wait {
+  0%,
+  18% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  24%,
+  32%,
+  40% {
+    opacity: 0.7;
+    transform: scale(0.9);
+  }
+  28%,
+  36%,
+  44% {
+    opacity: 0.2;
+    transform: scale(1.12);
+  }
+  50%,
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+.s6-lock {
+  animation-name: as-s6-lock;
+}
+
+@keyframes as-s6-lock {
+  0%,
+  46% {
+    opacity: 1;
+    transform: none;
+  }
+  50%,
+  92% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.s6-ok {
+  opacity: 0;
+  animation-name: as-s6-ok;
+}
+
+@keyframes as-s6-ok {
+  0%,
+  46% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  56%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+.s6-hand {
+  animation-name: as-s6-hand;
+}
+
+@keyframes as-s6-hand {
+  0%,
+  28% {
+    opacity: 0;
+    transform: translateY(var(--lift));
+  }
+  36% {
+    opacity: 1;
+    transform: translateY(calc(var(--T) * -0.3));
+  }
+  42% {
+    transform: translateY(calc(var(--T) * -0.3));
+  }
+  46% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(calc(var(--T) * -0.15));
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(calc(var(--T) * -0.3));
+  }
+  68%,
+  100% {
+    opacity: 0;
+    transform: translateY(var(--lift));
+  }
+}
+
+/* ── 7. Verification ──────────────────────────────────────────────── */
+
+.s7-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--T) * 0.3);
+  padding: 0 calc(var(--T) * 0.5) 0 calc(var(--T) * 0.22);
+  overflow: hidden;
+  border-radius: calc(var(--T) * 0.16);
+  border: 1px solid rgba(217, 236, 255, 0.22);
+  background: linear-gradient(180deg, rgba(217, 236, 255, 0.1), rgba(217, 236, 255, 0.04));
+  animation-name: as-s7-card;
+}
+
+@keyframes as-s7-card {
+  0% {
+    opacity: 0;
+    transform: translateX(calc(var(--T) * -0.5)) scale(0.92);
+  }
+  8%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+.s7-row {
+  position: relative;
+  display: block;
+  height: calc(var(--T) * 0.12);
+}
+
+.s7-bar {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: rgba(217, 236, 255, 0.55);
+}
+
+.s7-row[data-bad] .s7-bar {
+  background: #fd5c79;
+  opacity: 0.45;
+  animation: as-s7-bad var(--dur) var(--ease) infinite both;
+}
+
+@keyframes as-s7-bad {
+  0%,
+  41% {
+    background: rgba(217, 236, 255, 0.55);
+    opacity: 1;
+  }
+  44%,
+  50% {
+    background: #fd5c79;
+    opacity: 1;
+  }
+  58%,
+  100% {
+    background: #fd5c79;
+    opacity: 0.45;
+  }
+}
+
+.s7-strike {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: 50%;
+  height: calc(var(--T) * 0.04);
+  margin-top: calc(var(--T) * -0.02);
+  background: #fd5c79;
+  transform-origin: 0 50%;
+  animation: as-s7-strike var(--dur) var(--ease) infinite both;
+}
+
+@keyframes as-s7-strike {
+  0%,
+  45% {
+    transform: scaleX(0);
+  }
+  51%,
+  100% {
+    transform: none;
+  }
+}
+
+/* The card's own marks are drawn strokes, not tiles: a check, or an X. */
+.s7-mark {
+  position: absolute;
+  right: calc(var(--T) * -0.38);
+  top: 50%;
+  width: calc(var(--T) * 0.2);
+  height: calc(var(--T) * 0.1);
+  margin-top: calc(var(--T) * -0.08);
+  border-left: 2px solid #d9ecff;
+  border-bottom: 2px solid #d9ecff;
+  rotate: -45deg;
+  animation-duration: var(--dur);
+  animation-timing-function: var(--ease);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+.s7-mark[data-x] {
+  width: calc(var(--T) * 0.18);
+  height: calc(var(--T) * 0.18);
+  margin-top: calc(var(--T) * -0.09);
+  border: 0;
+  rotate: 45deg;
+  background:
+    linear-gradient(#fd5c79, #fd5c79) center / 100% 2px no-repeat,
+    linear-gradient(#fd5c79, #fd5c79) center / 2px 100% no-repeat;
+}
+
+.s7-mark--0 { animation-name: as-s7-m0; }
+.s7-mark--1 { animation-name: as-s7-m1; }
+.s7-mark--2 { animation-name: as-s7-m2; }
+.s7-mark--3 { animation-name: as-s7-m3; }
+
+@keyframes as-s7-m0 { 0%, 20% { opacity: 0; transform: scale(0.3); } 23%, 100% { opacity: 1; transform: none; } }
+@keyframes as-s7-m1 { 0%, 35% { opacity: 0; transform: scale(0.3); } 38%, 100% { opacity: 1; transform: none; } }
+@keyframes as-s7-m2 { 0%, 44% { opacity: 0; transform: scale(0.3); } 47%, 100% { opacity: 1; transform: none; } }
+@keyframes as-s7-m3 { 0%, 62% { opacity: 0; transform: scale(0.3); } 65%, 100% { opacity: 1; transform: none; } }
+
+.s7-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--T) * 0.35);
+  margin-top: calc(var(--T) * -0.175);
+  background: linear-gradient(180deg, transparent, rgba(156, 194, 255, 0.55) 50%, transparent);
+  opacity: 0;
+  animation: as-s7-beam var(--dur) linear infinite both;
+}
+
+@keyframes as-s7-beam {
+  0%,
+  10% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  12% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(var(--beam));
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateY(var(--beam));
+  }
+}
+
+.s7-stamp {
+  animation-name: as-s7-stamp;
+}
+
+@keyframes as-s7-stamp {
+  0%,
+  74% {
+    opacity: 0;
+    transform: scale(1.6) rotate(-20deg);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  82%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* ── 8. Guardrails ────────────────────────────────────────────────── */
+
+.s8-shield {
+  transform: scale(1.1);
+  animation-name: as-s8-shield;
+}
+
+@keyframes as-s8-shield {
+  0%,
+  27%,
+  48%,
+  100% {
+    transform: none;
+  }
+  31% {
+    transform: scale(1.15) rotate(-4deg);
+  }
+}
+
+.s8-flare {
+  opacity: 0.8;
+  animation-name: as-s8-flare;
+}
+
+@keyframes as-s8-flare {
+  0%,
+  27% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  31% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50%,
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+.s8-bad {
+  transform: rotate(-24deg);
+  animation-name: as-s8-bad;
+}
+
+@keyframes as-s8-bad {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.4);
+  }
+  10% {
+    opacity: 1;
+    transform: translate(var(--fx), var(--fy));
+  }
+  27% {
+    opacity: 1;
+    transform: translate(var(--ix), var(--iy)) rotate(10deg);
+  }
+  31% {
+    opacity: 1;
+    transform: translate(calc(var(--ix) * 0.85), calc(var(--iy) * 0.85)) rotate(-10deg) scale(0.96);
+  }
+  46% {
+    opacity: 0.85;
+    transform: rotate(-150deg) scale(0.9);
+  }
+  56%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--ox), var(--oy)) rotate(-210deg) scale(0.7);
+  }
+}
+
+.s8-aura {
+  position: absolute;
+  inset: -40%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(253, 92, 121, 0.5), transparent 65%);
+}
+
+.s8-x {
+  position: absolute;
+  right: -35%;
+  top: -35%;
+  width: 100%;
+  height: 100%;
+  animation: as-s8-x var(--dur) var(--ease) infinite both;
+}
+
+@keyframes as-s8-x {
+  0%,
+  29% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  32%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 9. Automation ────────────────────────────────────────────────── */
+
+.s9-ring {
+  border-radius: 9999px;
+  border: 1.5px dashed rgba(217, 236, 255, 0.3);
+  animation: as-spin 30s linear infinite;
+}
+
+.s9-orbit {
+  animation: as-spin var(--dur) linear infinite;
+}
+
+.s9-packet {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: calc(var(--T) * 0.24);
+  height: calc(var(--T) * 0.24);
+  margin: calc(var(--T) * -0.12) 0 0 calc(var(--T) * -0.12);
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 0%, #9cc2ff 45%, transparent 72%);
+  box-shadow: 0 0 calc(var(--T) * 0.2) rgba(156, 194, 255, 0.8);
+}
+
+.s9-tile {
+  animation-name: as-s9-pulse;
+  animation-timing-function: ease-out;
+  animation-delay: calc(var(--phase) * var(--dur) - var(--dur) * 0.03);
+}
+
+@keyframes as-s9-pulse {
+  0%,
+  100% {
+    transform: none;
+    opacity: 0.8;
+  }
+  3% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  14% {
+    transform: none;
+    opacity: 0.8;
+  }
+}
+
+/* ── Still pictures ───────────────────────────────────────────────── */
+
+/* Reduced motion: no loop, each element in its pose (see the top). The
+   site-wide .reduce-motion rule only shortens animations, which would leave
+   every prop at its last keyframe. */
+.as-scene[data-still] *,
+.reduce-motion .as-scene * {
+  animation: none !important;
+}
+
+/* The still of the delegation scene shows the helpers at work. */
+.as-scene[data-still] .s5-done,
+.as-scene[data-still] .s5-merge,
+.reduce-motion .as-scene .s5-done,
+.reduce-motion .as-scene .s5-merge {
+  opacity: 0;
+}

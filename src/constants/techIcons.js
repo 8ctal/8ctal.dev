@@ -15,6 +15,8 @@ const tile = (slug, label) => ({ slug, label, src: `/images/tech3d/${slug}.webp`
 const NEXT = tile("nextjs", "Next.js");
 const SPRING = tile("spring", "Spring Boot");
 const TS = tile("typescript", "TypeScript");
+const GEMINI = tile("googlegemini", "Gemini");
+const MCP = tile("modelcontextprotocol", "MCP");
 
 export const techIcons = {
     NextJS: NEXT,
@@ -51,7 +53,46 @@ export const techIcons = {
     "Node.js": tile("nodejs", "Node.js"),
     Tailscale: tile("tailscale", "Tailscale"),
     MySQL: tile("mysql", "MySQL"),
+    // AI tooling (the AI-native development section). OpenAI has no tile:
+    // simple-icons no longer carries its logo, and we don't invent logos.
+    Anthropic: tile("anthropic", "Anthropic"),
+    Claude: tile("claude", "Claude"),
+    "Google Gemini": GEMINI,
+    Gemini: GEMINI,
+    Ollama: tile("ollama", "Ollama"),
+    "Hugging Face": tile("huggingface", "Hugging Face"),
+    "Model Context Protocol": MCP,
+    MCP: MCP,
+    LangChain: tile("langchain", "LangChain"),
+    GitHub: tile("github", "GitHub"),
+    Telegram: tile("telegram", "Telegram"),
+    Odoo: tile("odoo", "Odoo"),
 };
+
+/**
+ * Brand-free concept tiles in the same clay style, drawn from lucide-react's
+ * line icons (ISC) in signal white on the graphite tile. Keyed by the lucide
+ * icon name; `concept-<name>.webp` in public/images/tech3d/.
+ */
+export const conceptIcons = Object.fromEntries(
+    [
+        "target",
+        "file-text",
+        "list-checks",
+        "shield",
+        "lock",
+        "check",
+        "x",
+        "settings",
+        "repeat",
+        "database",
+        "search",
+        "rocket",
+        "git-merge",
+        "users",
+        "terminal",
+    ].map((name) => [name, `/images/tech3d/concept-${name}.webp`]),
+);
 
 /**
  * The tile for a technology string. Unknown strings get `src: null`, which

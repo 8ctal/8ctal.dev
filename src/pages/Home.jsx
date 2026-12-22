@@ -1,3 +1,4 @@
+import AgenticSkills from "../sections/AgenticSkills";
 import Certifications from "../sections/Certifications";
 import Contact from "../sections/Contact";
 import Experience from "../sections/Experience";
@@ -25,6 +26,7 @@ const Home = () => (
         <Experience />
         <Certifications />
         <TechStack />
+        <AgenticSkills />
         <Testimonials />
         <RecentThoughts />
         <Contact />
