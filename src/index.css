@@ -984,31 +984,13 @@ html.is-booting {
   animation: orbit-caption-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* A fixed box whatever the project: one line of title, and room for two rows
-   of tags (a third would be clipped), so the caption never grows into the
-   ring or moves the controls. */
+/* Keep the title to one line so project length never changes caption height. */
 .orbit-caption-title {
   height: 1.75rem;
   overflow: hidden;
   line-height: 1.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.orbit-caption .orbit-caption-tags {
-  height: 3.75rem;
-  align-content: center;
-  overflow: hidden;
-}
-
-.orbit-caption .orbit-caption-tags > span {
-  white-space: nowrap;
-}
-
-/* The desktop stage has the width for one row, and its ring is laid out for a
-   one-row caption (HUD_HEIGHT in HeroStage.tsx): a fixed one-row box there. */
-.hero-stage:not(.hero-stage--phone) .orbit-caption-tags {
-  height: 1.625rem;
 }
 
 @keyframes orbit-caption-in {
