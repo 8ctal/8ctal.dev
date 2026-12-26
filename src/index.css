@@ -994,7 +994,9 @@ html.is-booting {
 }
 
 .project-caption-tags {
+  position: relative;
   display: flex;
+  flex-wrap: nowrap;
   height: 1.625rem;
   align-items: center;
   justify-content: center;
@@ -1003,9 +1005,29 @@ html.is-booting {
 }
 
 .project-caption-tags > span {
-  min-width: 0;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.project-caption-tag--truncate {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.project-caption-tags-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  gap: 0.5rem;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.project-caption-tags-measure > span {
+  flex: 0 0 auto;
   white-space: nowrap;
 }
 
