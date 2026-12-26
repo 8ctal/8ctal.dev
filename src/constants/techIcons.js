@@ -44,7 +44,8 @@ export const techIcons = {
     Expo: tile("expo", "Expo"),
     "Auth - Clerk": tile("clerk", "Clerk"),
     "React JS": tile("react", "React"),
-    // Same React logo; the label under the tile on phones says which.
+    // Same React logo; the tile's label (on hover/focus on desktop and below
+    // the tile on phones) tells them apart.
     "React Native": tile("react", "React Native"),
     MongoDB: tile("mongodb", "MongoDB"),
     "Tailwind CSS": tile("tailwindcss", "Tailwind CSS"),
