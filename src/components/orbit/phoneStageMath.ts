@@ -36,7 +36,7 @@ export const ORBIT_CAM: OrbitCamera = { distance: 22, elevation: -9, roll: -13, 
 export const RING_RADIUS = 11;
 
 /** Height kept clear at the bottom for the caption and controls, in px. */
-export const HUD_HEIGHT = 232;
+export const HUD_HEIGHT = 160;
 /** The phone-shaped card, as fractions of the card unit; matches
  *  .hero-stage--phone .orbit-card--phone. Bigger than on desktop, where the
  *  web cards are large enough on their own. */

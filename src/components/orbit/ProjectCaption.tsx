@@ -7,9 +7,8 @@ type ProjectCaptionProps = {
     className?: string;
 };
 
-/** Title, tech badges, a "Ver detalles" button (opens ProjectDetailModal)
- * and a direct "Ver proyecto" link, for whichever project is currently
- * active in the orbit or the PhoneCarousel above it. */
+/** Title, a "Ver detalles" button (opens ProjectDetailModal) and a direct
+ * "Ver proyecto" link for whichever project is currently active in the orbit. */
 const ProjectCaption = ({ project, onViewDetails, t, className = "mt-6" }: ProjectCaptionProps) => {
     if (!project) return null;
     const href = project.link && project.link !== "#" ? project.link : undefined;
@@ -17,17 +16,6 @@ const ProjectCaption = ({ project, onViewDetails, t, className = "mt-6" }: Proje
     return (
         <div className={`text-center ${className}`}>
             <p className="orbit-caption-title text-white font-semibold text-lg">{project.title}</p>
-            {/* Always there, empty or not: in the orbit it is a fixed box. */}
-            <div className="orbit-caption-tags flex flex-wrap justify-center gap-2 mt-3">
-                {(project.technologies ?? []).map((tech) => (
-                    <span
-                        key={tech}
-                        className="bg-black-200 text-white-50 text-xs px-3 py-1 rounded-full border border-blue-50/20"
-                    >
-                        {tech}
-                    </span>
-                ))}
-            </div>
             <div className="mt-4 flex items-center justify-center gap-4">
                 <button
                     type="button"

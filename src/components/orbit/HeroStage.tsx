@@ -26,7 +26,7 @@ const ORBIT = { distance: 22, elevation: -9, roll: -13 };
 const ORBIT_CAMERA: OrbitCamera = { ...ORBIT, azimuth: 0, fov: FOV };
 const RING_RADIUS = 11;
 /** Height kept clear at the bottom for the caption and controls, in px. */
-const HUD_HEIGHT = 212;
+const HUD_HEIGHT = 174;
 /** Tallest card (the phone) as a fraction of the ring's width unit; see
  *  .orbit-card--phone in index.css. */
 const PHONE_HEIGHT = 0.66;
