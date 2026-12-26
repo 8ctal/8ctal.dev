@@ -5,17 +5,29 @@ type ProjectCaptionProps = {
     onViewDetails?: (project: Project) => void;
     t: ShowcaseStrings;
     className?: string;
+    showTech?: boolean;
 };
 
-/** Title, a "Ver detalles" button (opens ProjectDetailModal) and a direct
- * "Ver proyecto" link for whichever project is currently active in the orbit. */
-const ProjectCaption = ({ project, onViewDetails, t, className = "mt-6" }: ProjectCaptionProps) => {
+/** Title, optional tech badges, a "Ver detalles" button and a direct project link. */
+const ProjectCaption = ({ project, onViewDetails, t, className = "mt-6", showTech = false }: ProjectCaptionProps) => {
     if (!project) return null;
     const href = project.link && project.link !== "#" ? project.link : undefined;
 
     return (
         <div className={`text-center ${className}`}>
             <p className="orbit-caption-title text-white font-semibold text-lg">{project.title}</p>
+            {showTech && (
+                <div className="project-caption-tags mt-3">
+                    {(project.technologies ?? []).map((tech) => (
+                        <span
+                            key={tech}
+                            className="bg-black-200 text-white-50 text-xs px-3 py-1 rounded-full border border-blue-50/20"
+                        >
+                            {tech}
+                        </span>
+                    ))}
+                </div>
+            )}
             <div className="mt-4 flex items-center justify-center gap-4">
                 <button
                     type="button"

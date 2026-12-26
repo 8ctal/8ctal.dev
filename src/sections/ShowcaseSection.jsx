@@ -64,6 +64,7 @@ const AppShowcase = () => {
                     project={mobileProjects[activeMobileIndex]}
                     onViewDetails={setActiveProject}
                     t={t.showcase}
+                    showTech
                 />
             </div>
 
