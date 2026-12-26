@@ -993,6 +993,22 @@ html.is-booting {
   white-space: nowrap;
 }
 
+.project-caption-tags {
+  display: flex;
+  height: 1.625rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  overflow: hidden;
+}
+
+.project-caption-tags > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @keyframes orbit-caption-in {
   from {
     opacity: 0;
