@@ -1,8 +1,9 @@
-/* Fake-3D tech tiles floating around the front orbit card. Three nested
-   layers per tile so each motion owns one transform: .tf-slot places it and
-   runs the emerge/tuck transition, .tf-par takes the pointer parallax (written
-   from JS), .tf-bob and .tf-sway run the idle float on two different periods
-   so the path never visibly loops. Only transform and opacity ever change. */
+/* Fake-3D tech tiles floating around the front orbit card. Nested layers per
+   tile let each motion own one transform: .tf-slot places it and runs the
+   emerge/tuck transition, .tf-par takes pointer parallax (written from JS),
+   .tf-lift handles hover/focus lift without changing the layout box, and
+   .tf-bob/.tf-sway run the idle float on two different periods so the path
+   never visibly loops. Only transform and opacity ever animate. */
 
 .tf-root {
     position: absolute;
@@ -17,6 +18,7 @@
     height: var(--tf-size);
     margin: calc(var(--tf-size) / -2) 0 0 calc(var(--tf-size) / -2);
     opacity: 0;
+    pointer-events: none;
     /* Tucked: pulled a few px toward the card, small and turned, as if
        hiding behind its edge. */
     transform: translate3d(var(--tf-dx), var(--tf-dy), 0) scale(calc(var(--tf-depth) * 0.6)) rotate(var(--tf-r0));
@@ -34,12 +36,69 @@
         opacity 240ms ease-out var(--tf-delay);
 }
 
+/* Keep the active tile and its glass label above sibling tiles, and restore
+   full opacity on dimmed farther tiles when inspected. */
+.tf-root.is-in .tf-slot[data-active] {
+    z-index: 2;
+    opacity: 1;
+}
+
 .tf-par,
+.tf-lift,
 .tf-bob,
 .tf-sway {
     display: block;
     width: 100%;
     height: 100%;
+}
+
+.tf-par {
+    position: relative;
+    pointer-events: none;
+}
+
+/* Hit target tightly matches the clay tile's face (~72% of the 192px picture)
+   rather than its transparent shadow margin, so it never overlaps the project
+   card below or triggers on empty sky. */
+.tf-hit {
+    position: absolute;
+    inset: 14%;
+    padding: 0;
+    border: 0;
+    border-radius: 24%;
+    background: transparent;
+    pointer-events: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.tf-root.is-in .tf-hit {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.tf-hit:focus-visible {
+    outline: 2px solid var(--color-white-50, #d9ecff);
+    outline-offset: 4px;
+}
+
+/* Full tile box centred on the face hit target so the tile stays at its exact
+   fixed size (--tf-size) regardless of the tighter hit box. */
+.tf-visual {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--tf-size);
+    height: var(--tf-size);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.tf-lift {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tf-slot[data-active] .tf-lift {
+    transform: translate3d(0, -5px, 0) scale(1.08);
 }
 
 .tf-bob {
@@ -81,6 +140,7 @@
     width: 100%;
     height: 100%;
     -webkit-user-drag: none;
+    transition: filter 200ms ease-out;
 }
 
 /* Farther tiles read a touch dimmer (never blurred: depth is scale + light). */
@@ -89,8 +149,13 @@
     filter: brightness(0.8);
 }
 
-/* Fallback for a technology without a rendered tile: the same rounded,
-   lit-from-above tile idea in plain CSS. */
+.tf-slot[data-far][data-active] .tf-img,
+.tf-slot[data-far][data-active] .tf-text {
+    filter: brightness(1);
+}
+
+/* Fallback for a technology without a rendered tile, and the "+N" overflow
+   tile: the same rounded, lit-from-above tile idea in plain CSS. */
 .tf-text {
     position: absolute;
     inset: 16%;
@@ -111,6 +176,94 @@
     overflow: hidden;
     word-break: break-word;
     transform: rotate(-4deg);
+    transition: filter 200ms ease-out, color 180ms ease-out;
+}
+
+.tf-more {
+    font-size: calc(var(--tf-size) * 0.25);
+    letter-spacing: -0.02em;
+    color: #d9ecff;
+}
+
+.tf-slot[data-active] .tf-more {
+    color: #ffffff;
+}
+
+/* Floating Liquid Glass label anchored above or below the tile (DESIGN.md).
+   Dark translucent wash keeps crisp contrast even over the bright accretion
+   disc while preserving the glass rim, blur and shadow. */
+.tf-tip {
+    position: absolute;
+    left: 50%;
+    z-index: 3;
+    pointer-events: none;
+    padding: 0.3125rem 0.75rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(217, 236, 255, 0.2);
+    background: linear-gradient(180deg, rgba(28, 30, 38, 0.8) 0%, rgba(14, 14, 18, 0.9) 100%);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    box-shadow:
+        inset 0 1px 0 0 rgba(217, 236, 255, 0.22),
+        0 8px 24px rgba(0, 0, 0, 0.55);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    white-space: nowrap;
+    max-width: min(220px, calc(100vw - 24px));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 120ms ease-in,
+        transform 140ms ease-in,
+        visibility 0s linear 140ms;
+}
+
+.tf-slot[data-place="above"] .tf-tip {
+    bottom: calc(86% + 12px);
+    transform: translate3d(calc(-50% + var(--tf-tip-x, 0px)), 6px, 0);
+}
+
+.tf-slot[data-place="below"] .tf-tip {
+    top: calc(86% + 10px);
+    transform: translate3d(calc(-50% + var(--tf-tip-x, 0px)), -6px, 0);
+}
+
+.tf-slot[data-active] .tf-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(calc(-50% + var(--tf-tip-x, 0px)), 0, 0);
+    transition:
+        opacity 170ms ease-out,
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 0s;
+}
+
+/* Multi-item glass popover for the "+N" overflow tile: rounded-xl floating
+   surface (DESIGN.md) with each hidden technology on its own scannable row. */
+.tf-tip--more {
+    border-radius: 0.75rem;
+    padding: 0.45rem 0.75rem;
+    white-space: normal;
+}
+
+.tf-tip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    text-align: left;
+}
+
+.tf-tip-item {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #d9ecff;
 }
 
 /* Phones: no idle float, it cost frames there (see TechFloaters.tsx). */
@@ -119,7 +272,7 @@
     animation: none;
 }
 
-/* Reduced motion: appear in place with a plain fade, no idle float. */
+/* Reduced motion: appear in place with no idle float, lift or slide. */
 .tf-root.is-still .tf-slot {
     transform: scale(var(--tf-depth));
     transition: opacity 160ms linear;
@@ -130,12 +283,32 @@
     animation: none;
 }
 
-/* The technology's name under its tile, in the site's label style. */
+.tf-root.is-still .tf-lift,
+.tf-root.is-still .tf-slot[data-active] .tf-lift {
+    transform: none;
+    transition: none;
+}
+
+.tf-root.is-still .tf-img,
+.tf-root.is-still .tf-text {
+    transition: none;
+}
+
+.tf-root.is-still .tf-tip,
+.tf-root.is-still .tf-slot[data-place="above"] .tf-tip,
+.tf-root.is-still .tf-slot[data-place="below"] .tf-tip,
+.tf-root.is-still .tf-slot[data-active] .tf-tip {
+    transform: translate3d(calc(-50% + var(--tf-tip-x, 0px)), 0, 0);
+    transition: none;
+}
+
+/* The technology's name under its tile on phones, in the site's label style. */
 .tf-label {
     position: absolute;
     top: var(--tf-label-top);
     left: 50%;
     transform: translateX(-50%);
+    pointer-events: none;
     /* A long name is cut short; it never resizes the tile or the layout. */
     max-width: var(--tf-label-w);
     overflow: hidden;
@@ -149,4 +322,15 @@
     color: #d9ecff;
     /* Legible where a tile sits over the disc's bright ring. */
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6);
+    transition: opacity 140ms ease-out;
+}
+
+/* When a phone tooltip opens below the tile, hide the under-tile label in the
+   same spot so it never ghosts behind the blurred glass popover. */
+.tf-slot[data-active][data-place="below"] .tf-label {
+    opacity: 0;
+}
+
+.tf-root.is-still .tf-label {
+    transition: none;
 }

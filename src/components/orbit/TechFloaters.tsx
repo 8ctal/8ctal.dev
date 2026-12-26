@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type CSSProperties,
+    type KeyboardEvent as ReactKeyboardEvent,
+    type PointerEvent as ReactPointerEvent,
+} from "react";
 import { getTechIcon, techIcons } from "../../constants/techIcons";
+import { useLanguage } from "../../context/Language";
 import { useMotionPreference } from "../../context/MotionPreference";
 import "./techFloaters.css";
 
@@ -12,14 +22,30 @@ export interface TechFloatersProps {
     compact?: boolean;
 }
 
-// MotionPreference.jsx is untyped JS whose context defaults to null; see
-// AppPreviewPhone.tsx for the same cast.
+// MotionPreference.jsx and Language.jsx are untyped JS whose contexts default
+// to null; see AppPreviewPhone.tsx for the same casts.
 const useSiteMotion = useMotionPreference as unknown as () => { reducedMotion: boolean };
+const useSiteLanguage = useLanguage as unknown as () => { language: "es" | "en" };
+
+const STRINGS = {
+    es: {
+        group: "Tecnologías",
+        more: "más",
+        moreAria: (names: string[]) => `+${names.length} tecnologías más: ${names.join(", ")}`,
+    },
+    en: {
+        group: "Technologies",
+        more: "more",
+        moreAria: (names: string[]) => `+${names.length} more technologies: ${names.join(", ")}`,
+    },
+};
 
 /** Share of the 192px picture the tile's face covers (the rest is margin
  *  for its shadow and tilt). */
 const FACE = 0.64;
 const EDGE = 8;
+/** Viewport margin kept clear around an open glass label. */
+const TIP_EDGE = 12;
 
 type Box = {
     left: number;
@@ -37,9 +63,9 @@ type Box = {
 
 // Above the card: the tiles leave the card alone and fill the free sky over
 // it as a loose constellation. Their size is one constant per device class,
-// whatever the project, card shape, count or label: a band too small for
-// every tile shows fewer of them (the caption badges list them all), never
-// smaller ones.
+// whatever the project, card shape, count or label: when a band is too small
+// for every tile, the last visible slot becomes a "+N" tile in the same size
+// and style so every technology stays reachable without shrinking tiles.
 const SKY_SIZE = { phone: 100, desk: 104 };
 /** Fixed per-position depth, nearly 1 so every tile reads the same size. */
 const SKY_DEPTH = [1.03, 0.97, 1, 0.96, 1.04, 0.98];
@@ -58,6 +84,8 @@ const FACE_BOTTOM = 0.8;
 
 const TUCK_MS = 200;
 const TRAVEL = 18;
+/** How long a tapped tile's glass label stays visible on touch devices. */
+const TAP_BRIEF_MS = 1800;
 
 // Every tile is ~4 KB, so warming the whole set once (when the browser is
 // idle) covers the neighbouring projects without tracking which ones they are.
@@ -81,8 +109,19 @@ const preloadAll = () => {
 
 const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersProps) => {
     const { reducedMotion } = useSiteMotion();
+    const { language } = useSiteLanguage();
+    const strings = STRINGS[language === "en" ? "en" : "es"];
+
     const rootRef = useRef<HTMLDivElement>(null);
+    const slotRefs = useRef<(HTMLSpanElement | null)[]>([]);
     const parRefs = useRef<(HTMLSpanElement | null)[]>([]);
+    const hitRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    const tipRefs = useRef<(HTMLSpanElement | null)[]>([]);
+    /** Distinguishes pointer clicks from keyboard focus so clicking a tile on
+     *  desktop does not leave its tooltip pinned after the pointer leaves. */
+    const pointerFocusRef = useRef(false);
+    const lastPointerTypeRef = useRef<string>("mouse");
+    const tapTimerRef = useRef<number>(0);
 
     const key = technologies.join("|");
     // The set on screen lags the prop: a new project's set only swaps in once
@@ -94,7 +133,84 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
     // stage moves it with a transform, which no observer would report).
     const [box, setBox] = useState<Box | null>(null);
 
+    // Three separate activation sources so hover, keyboard focus and touch tap
+    // never fight each other (e.g. no sticky hover after a phone tap).
+    const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+    const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+    const [tappedIndex, setTappedIndex] = useState<number | null>(null);
+    // Single tab stop for the whole tile group; arrow keys move it across tiles.
+    const [rovingIndex, setRovingIndex] = useState(0);
+
     useEffect(preloadAll, []);
+
+    // Reset interaction state whenever the tiles tuck away or swap projects.
+    useEffect(() => {
+        if (!visible || shownKey !== key) {
+            window.clearTimeout(tapTimerRef.current);
+            setHoveredIndex(null);
+            setFocusedIndex(null);
+            setTappedIndex(null);
+            if (shownKey !== key) setRovingIndex(0);
+        }
+    }, [visible, key, shownKey]);
+
+    useEffect(() => () => window.clearTimeout(tapTimerRef.current), []);
+
+    // Track whether the most recent input was keyboard so focus from Tab/arrows
+    // opens the glass label while focus from a mouse click does not pin it.
+    useEffect(() => {
+        const onKey = () => {
+            pointerFocusRef.current = false;
+        };
+        window.addEventListener("keydown", onKey, true);
+        return () => window.removeEventListener("keydown", onKey, true);
+    }, []);
+
+    // Close any tap-opened label/popover when tapping outside the tile group.
+    useEffect(() => {
+        if (tappedIndex === null) return undefined;
+        const onOutside = (e: PointerEvent) => {
+            if (e.target instanceof Node && rootRef.current?.contains(e.target)) return;
+            window.clearTimeout(tapTimerRef.current);
+            setTappedIndex(null);
+        };
+        document.addEventListener("pointerdown", onOutside, { passive: true });
+        return () => document.removeEventListener("pointerdown", onOutside);
+    }, [tappedIndex]);
+
+    const measureBox = () => {
+        const r = rootRef.current?.getBoundingClientRect();
+        if (!r) return;
+        // The pinned phone stage owns the whole screen, so its sky
+        // starts under the navbar. OrbitStatic scrolls with a title
+        // above it, so there the sky is the ring's own top strip.
+        const ring = rootRef.current?.closest(".orbit-static")?.querySelector(".orbit-ring");
+        const skyTop = ring ? ring.getBoundingClientRect().top : SKY_TOP;
+        const sk = rootRef.current?.closest(".hero-stage")?.querySelector(".orbit-skip")?.getBoundingClientRect();
+        const skip = sk && sk.width ? { left: sk.left, bottom: sk.bottom } : null;
+        const next: Box = {
+            left: r.left,
+            top: r.top,
+            w: r.width,
+            h: r.height,
+            vw: window.innerWidth,
+            skyTop,
+            narrowSky: !!ring,
+            skip,
+        };
+        setBox((b) =>
+            b &&
+            Math.abs(b.left - next.left) < 1 &&
+            Math.abs(b.top - next.top) < 1 &&
+            b.w === next.w &&
+            b.h === next.h &&
+            b.vw === next.vw &&
+            Math.abs(b.skyTop - next.skyTop) < 1 &&
+            b.skip?.bottom === next.skip?.bottom
+                ? b
+                : next,
+        );
+    };
 
     useEffect(() => {
         let raf = 0;
@@ -109,22 +225,7 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
             // Two frames so the tucked styles are committed before the
             // transition to the shown ones starts (also on first mount).
             raf = requestAnimationFrame(() => {
-                const r = rootRef.current?.getBoundingClientRect();
-                if (r) {
-                    // The pinned phone stage owns the whole screen, so its sky
-                    // starts under the navbar. OrbitStatic scrolls with a title
-                    // above it, so there the sky is the ring's own top strip.
-                    const ring = rootRef.current?.closest(".orbit-static")?.querySelector(".orbit-ring");
-                    const skyTop = ring ? ring.getBoundingClientRect().top : SKY_TOP;
-                    const sk = rootRef.current?.closest(".hero-stage")?.querySelector(".orbit-skip")?.getBoundingClientRect();
-                    const skip = sk && sk.width ? { left: sk.left, bottom: sk.bottom } : null;
-                    const next = { left: r.left, top: r.top, w: r.width, h: r.height, vw: window.innerWidth, skyTop, narrowSky: !!ring, skip };
-                    setBox((b) =>
-                        b && Math.abs(b.left - next.left) < 1 && Math.abs(b.top - next.top) < 1 && b.w === next.w && b.h === next.h && b.vw === next.vw && Math.abs(b.skyTop - next.skyTop) < 1 && b.skip?.bottom === next.skip?.bottom
-                            ? b
-                            : next,
-                    );
-                }
+                measureBox();
                 raf = requestAnimationFrame(() => setIsIn(true));
             });
         }
@@ -136,6 +237,21 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [visible, key, shownKey]);
 
+    // Keep layout fresh if the viewport resizes while OrbitStatic stays visible.
+    useEffect(() => {
+        if (!visible) return undefined;
+        let raf = 0;
+        const onResize = () => {
+            cancelAnimationFrame(raf);
+            raf = requestAnimationFrame(measureBox);
+        };
+        window.addEventListener("resize", onResize);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener("resize", onResize);
+        };
+    }, [visible]);
+
     // Pause the idle float whenever the stage is scrolled away.
     useEffect(() => {
         const el = rootRef.current;
@@ -144,6 +260,26 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
         io.observe(el);
         return () => io.disconnect();
     }, []);
+
+    const layout = useMemo(() => {
+        const names = shownKey ? shownKey.split("|") : [];
+        // Spelling variants (NextJS / Next.js) share one label; show it once.
+        // Distinct labels that reuse the same icon (React vs React Native)
+        // both stay reachable.
+        const seen = new Set<string>();
+        const icons = names
+            .map((n) => getTechIcon(n) as Icon)
+            .filter((ic) => !seen.has(ic.label) && seen.add(ic.label));
+
+        // Nothing to place until the card box has been measured (that happens
+        // just before the tiles come out).
+        return box ? skyLayout(icons, box, compact) : { sky: true as const, tiles: [] as Tile[] };
+    }, [shownKey, compact, box]);
+
+    const tileCount = layout.tiles.length;
+    const safeRoving = tileCount > 0 ? Math.min(rovingIndex, tileCount - 1) : 0;
+    const rawActive = hoveredIndex ?? focusedIndex ?? tappedIndex;
+    const activeIndex = rawActive !== null && rawActive < tileCount ? rawActive : null;
 
     // Slight pointer parallax on desktop: one rAF per pointer move, written
     // straight to the tiles' parallax layer, nearer tiles moving more.
@@ -155,12 +291,13 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
         let py = 0;
         const apply = () => {
             raf = 0;
-            parRefs.current.forEach((el, i) => {
-                if (!el) return;
+            for (let i = 0; i < tileCount; i++) {
+                const el = parRefs.current[i];
+                if (!el) continue;
                 // Alternate tiles move a little more, as if nearer.
                 const k = i % 2 ? 8 : 12;
                 el.style.transform = `translate3d(${(px * k).toFixed(2)}px, ${(py * k).toFixed(2)}px, 0)`;
-            });
+            }
         };
         const onMove = (e: PointerEvent) => {
             px = e.clientX / window.innerWidth - 0.5;
@@ -172,20 +309,121 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
             window.removeEventListener("pointermove", onMove);
             cancelAnimationFrame(raf);
         };
-    }, [parallax]);
+    }, [parallax, tileCount]);
 
-    const layout = useMemo(() => {
-        const names = shownKey ? shownKey.split("|") : [];
-        // Spelling variants (NextJS / Next.js) share one tile; show it once.
-        const seen = new Set<string>();
-        const icons = names
-            .map((n) => getTechIcon(n) as { slug: string; label: string; src: string | null })
-            .filter((ic) => !seen.has(ic.slug) && seen.add(ic.slug));
+    // Position the active glass label above or below whichever stays clear of
+    // the navbar/header and viewport edges, and clamp it horizontally in screen
+    // space before paint so long names or "+N" lists never clip off-screen.
+    useLayoutEffect(() => {
+        if (activeIndex === null) return;
+        const slotEl = slotRefs.current[activeIndex];
+        const hitEl = hitRefs.current[activeIndex];
+        const tipEl = tipRefs.current[activeIndex];
+        const tile = layout.tiles[activeIndex];
+        if (!slotEl || !hitEl || !tipEl || !tile) return;
 
-        // Nothing to place until the card box has been measured (that happens
-        // just before the tiles come out).
-        return box ? skyLayout(icons, box, compact) : { sky: true as const, tiles: [] as Tile[] };
-    }, [shownKey, compact, box]);
+        tipEl.style.setProperty("--tf-tip-x", "0px");
+        const hitRect = hitEl.getBoundingClientRect();
+        const tipRect = tipEl.getBoundingClientRect();
+
+        const ring = rootRef.current?.closest(".orbit-static")?.querySelector(".orbit-ring");
+        const navClear = compact ? 76 : 84;
+        const safeTop = Math.max(navClear, ring ? ring.getBoundingClientRect().top : 0);
+        const gap = 16;
+        const needed = tipRect.height + gap;
+        const roomAbove = hitRect.top - safeTop;
+        const roomBelow = window.innerHeight - hitRect.bottom;
+        const place: "above" | "below" = roomAbove >= needed || roomAbove >= roomBelow ? "above" : "below";
+        slotEl.dataset.place = place;
+
+        const centerX = hitRect.left + hitRect.width / 2;
+        const halfW = tipRect.width / 2;
+        const minX = TIP_EDGE;
+        const maxX = window.innerWidth - TIP_EDGE;
+        let shiftX = 0;
+        if (centerX - halfW < minX) shiftX = minX - (centerX - halfW);
+        else if (centerX + halfW > maxX) shiftX = maxX - (centerX + halfW);
+        tipEl.style.setProperty("--tf-tip-x", `${(shiftX / tile.depth).toFixed(1)}px`);
+    }, [activeIndex, compact, layout.tiles]);
+
+    const handleGroupKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+        if (!tileCount) return;
+        if (e.key === "Escape") {
+            if (activeIndex !== null) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.nativeEvent.stopPropagation();
+                window.clearTimeout(tapTimerRef.current);
+                setHoveredIndex(null);
+                setFocusedIndex(null);
+                setTappedIndex(null);
+            }
+            return;
+        }
+
+        let next: number | null = null;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (safeRoving + 1) % tileCount;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (safeRoving - 1 + tileCount) % tileCount;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = tileCount - 1;
+
+        if (next === null) return;
+        // Stop both React (OrbitStatic) and native window (HeroStage/PhoneStage)
+        // arrow listeners so roving across tiles never turns the project ring.
+        e.preventDefault();
+        e.stopPropagation();
+        e.nativeEvent.stopPropagation();
+        pointerFocusRef.current = false;
+        setRovingIndex(next);
+        setFocusedIndex(next);
+        hitRefs.current[next]?.focus();
+    };
+
+    const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+        pointerFocusRef.current = true;
+        lastPointerTypeRef.current = e.pointerType || "mouse";
+    };
+
+    const handlePointerEnter = (i: number, e: ReactPointerEvent<HTMLButtonElement>) => {
+        if (e.pointerType === "touch") return;
+        setHoveredIndex(i);
+    };
+
+    const handlePointerLeave = (i: number, e: ReactPointerEvent<HTMLButtonElement>) => {
+        if (e.pointerType === "touch") return;
+        setHoveredIndex((cur) => (cur === i ? null : cur));
+    };
+
+    const handleFocus = (i: number) => {
+        setRovingIndex(i);
+        if (pointerFocusRef.current) return;
+        setFocusedIndex(i);
+    };
+
+    const handleBlur = (i: number) => {
+        setFocusedIndex((cur) => (cur === i ? null : cur));
+    };
+
+    const handleClick = (tile: Tile, i: number) => {
+        window.clearTimeout(tapTimerRef.current);
+        if (tile.kind === "more") {
+            // "+N" toggles open/closed on tap or click so every hidden name
+            // stays readable without timing out mid-read.
+            setTappedIndex((cur) => (cur === i ? null : i));
+            return;
+        }
+        // On phones / touch, tapping a normal tile shows its glass label
+        // briefly (useful when an under-tile label is truncated on small widths).
+        if (compact || lastPointerTypeRef.current === "touch") {
+            setTappedIndex((cur) => {
+                if (cur === i) return null;
+                tapTimerRef.current = window.setTimeout(() => {
+                    setTappedIndex((now) => (now === i ? null : now));
+                }, TAP_BRIEF_MS);
+                return i;
+            });
+        }
+    };
 
     // Phones skip the idle float: measured at 4x CPU throttle on the phone
     // stage it added several ms per frame while the ring settled.
@@ -203,37 +441,130 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
         .filter(Boolean)
         .join(" ");
 
-    const renderTile = ({ icon, style, far }: Tile, i: number) => (
-        <span key={icon.slug} className="tf-slot" style={style} data-far={far || undefined}>
+    const interactive = visible && tileCount > 0;
+
+    const renderTile = (tile: Tile, i: number) => {
+        const isActive = activeIndex === i;
+        const isMore = tile.kind === "more";
+        const ariaLabel = isMore
+            ? strings.moreAria(tile.hidden.map((h) => h.label))
+            : tile.icon.label;
+        const underLabel = isMore ? strings.more : tile.icon.label;
+
+        return (
             <span
-                className="tf-par"
+                key={tile.key}
                 ref={(el) => {
-                    parRefs.current[i] = el;
+                    slotRefs.current[i] = el;
                 }}
+                className="tf-slot"
+                style={tile.style}
+                data-far={tile.far || undefined}
+                data-active={isActive || undefined}
+                data-place={tile.defaultPlace}
             >
-                <span className="tf-bob">
-                    <span className="tf-sway">
-                        {icon.src ? (
-                            <img className="tf-img" src={icon.src} alt="" draggable={false} decoding="async" />
+                <span
+                    className="tf-par"
+                    ref={(el) => {
+                        parRefs.current[i] = el;
+                    }}
+                >
+                    <button
+                        ref={(el) => {
+                            hitRefs.current[i] = el;
+                        }}
+                        type="button"
+                        className="tf-hit"
+                        tabIndex={interactive && i === safeRoving ? 0 : -1}
+                        aria-label={ariaLabel}
+                        aria-expanded={isMore ? isActive : undefined}
+                        onPointerDown={handlePointerDown}
+                        onPointerEnter={(e) => handlePointerEnter(i, e)}
+                        onPointerLeave={(e) => handlePointerLeave(i, e)}
+                        onFocus={() => handleFocus(i)}
+                        onBlur={() => handleBlur(i)}
+                        onClick={() => handleClick(tile, i)}
+                    >
+                        <span className="tf-visual">
+                            <span className="tf-lift">
+                                <span className="tf-bob">
+                                    <span className="tf-sway">
+                                        {isMore ? (
+                                            <span className="tf-text tf-more" aria-hidden="true">
+                                                +{tile.hidden.length}
+                                            </span>
+                                        ) : tile.icon.src ? (
+                                            <img
+                                                className="tf-img"
+                                                src={tile.icon.src}
+                                                alt=""
+                                                draggable={false}
+                                                decoding="async"
+                                            />
+                                        ) : (
+                                            <span className="tf-text" aria-hidden="true">
+                                                {tile.icon.label}
+                                            </span>
+                                        )}
+                                    </span>
+                                </span>
+                            </span>
+                        </span>
+                    </button>
+                    <span
+                        ref={(el) => {
+                            tipRefs.current[i] = el;
+                        }}
+                        className={isMore ? "tf-tip tf-tip--more" : "tf-tip"}
+                        aria-hidden="true"
+                    >
+                        {isMore ? (
+                            <span className="tf-tip-list">
+                                {tile.hidden.map((h) => (
+                                    <span key={h.label} className="tf-tip-item">
+                                        {h.label}
+                                    </span>
+                                ))}
+                            </span>
                         ) : (
-                            <span className="tf-text">{icon.label}</span>
+                            tile.icon.label
                         )}
                     </span>
                 </span>
+                {layout.sky && compact && (
+                    <span className="tf-label" aria-hidden="true">
+                        {underLabel}
+                    </span>
+                )}
             </span>
-            {layout.sky && compact && <span className="tf-label">{icon.label}</span>}
-        </span>
-    );
+        );
+    };
 
     return (
-        <div ref={rootRef} className={cls} aria-hidden="true">
+        <div
+            ref={rootRef}
+            className={cls}
+            role={interactive ? "group" : undefined}
+            aria-label={interactive ? strings.group : undefined}
+            aria-hidden={!interactive || undefined}
+            onKeyDown={handleGroupKeyDown}
+        >
             {layout.tiles.map(renderTile)}
         </div>
     );
 };
 
 type Icon = { slug: string; label: string; src: string | null };
-type Tile = { icon: Icon; style: CSSProperties; far: boolean };
+type TileBase = {
+    key: string;
+    style: CSSProperties;
+    far: boolean;
+    depth: number;
+    defaultPlace: "above" | "below";
+};
+type TechTile = TileBase & { kind: "tech"; icon: Icon };
+type MoreTile = TileBase & { kind: "more"; hidden: Icon[] };
+type Tile = TechTile | MoreTile;
 
 /**
  * Spreads the tiles over the free sky above the card. Positions are relative
@@ -274,12 +605,28 @@ function skyLayout(all: Icon[], box: Box, compact: boolean): { sky: true; tiles:
 
     const maxCols = Math.max(1, Math.floor(w / cellW));
     const maxRows = Math.max(1, Math.floor(h / cellH));
-    const count = Math.min(all.length, 6, maxCols * maxRows);
-    const icons = all.slice(0, count);
+    const capacity = Math.min(6, maxCols * maxRows);
+
+    // Every technology stays reachable: if the band cannot hold all of them,
+    // the last visible slot becomes a "+N" tile carrying the hidden names.
+    type Entry = { kind: "tech"; icon: Icon } | { kind: "more"; hidden: Icon[] };
+    let entries: Entry[];
+    if (all.length <= capacity) {
+        entries = all.map((icon) => ({ kind: "tech", icon }));
+    } else {
+        const visibleCount = Math.max(0, capacity - 1);
+        entries = [
+            ...all.slice(0, visibleCount).map((icon) => ({ kind: "tech" as const, icon })),
+            { kind: "more", hidden: all.slice(visibleCount) },
+        ];
+    }
+
+    const count = entries.length;
     let rows = Math.ceil(count / maxCols);
     // Two staggered rows read as a constellation rather than a shelf.
     if (rows === 1 && count > 3 && maxRows >= 2) rows = 2;
 
+    const safeTop = Math.max(compact ? 76 : 84, box.narrowSky ? box.skyTop : 0);
     const tiles: Tile[] = [];
     let i = 0;
     for (let k = 0; k < rows; k++) {
@@ -297,6 +644,9 @@ function skyLayout(all: Icon[], box: Box, compact: boolean): { sky: true; tiles:
             const vx = box.left + box.w / 2 - cx;
             const vy = box.top + box.h / 2 - cy;
             const len = Math.hypot(vx, vy) || 1;
+            const entry = entries[i];
+            const estTipH = entry.kind === "more" ? 20 + entry.hidden.length * 20 : 38;
+            const defaultPlace: "above" | "below" = cy - face / 2 - safeTop >= estTipH ? "above" : "below";
             const style = {
                 left: `${(cx - box.left).toFixed(1)}px`,
                 top: `${(cy - box.top).toFixed(1)}px`,
@@ -314,7 +664,14 @@ function skyLayout(all: Icon[], box: Box, compact: boolean): { sky: true; tiles:
                 "--tf-swayd": `${4.6 + ((i * 1.1) % 2)}s`,
                 "--tf-phase": `${-i * 1.3}s`,
             } as CSSProperties;
-            tiles.push({ icon: icons[i], style, far: depth < 0.98 });
+            const base: TileBase = {
+                key: entry.kind === "more" ? "more" : entry.icon.label,
+                style,
+                far: depth < 0.98,
+                depth,
+                defaultPlace,
+            };
+            tiles.push(entry.kind === "more" ? { ...base, kind: "more", hidden: entry.hidden } : { ...base, kind: "tech", icon: entry.icon });
         }
     }
     return { sky: true, tiles };
