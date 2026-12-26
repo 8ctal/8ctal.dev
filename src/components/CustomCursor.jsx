@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 
@@ -51,6 +52,12 @@ const CustomCursor = () => {
     const dotRef = useRef(null);
     const ringRef = useRef(null);
     const { reducedMotion } = useMotionPreference();
+    const [portalHost] = useState(() => {
+        if (typeof document === "undefined") return null;
+        const host = document.createElement("div");
+        host.className = "contents";
+        return host;
+    });
 
     const [hoverCapable, setHoverCapable] = useState(
         () => typeof window !== "undefined" && window.matchMedia(HOVER_CAPABLE_QUERY).matches
@@ -68,9 +75,13 @@ const CustomCursor = () => {
     useGSAP(() => {
         const dot = dotRef.current;
         const ring = ringRef.current;
-        if (!active || !dot || !ring) return undefined;
+        if (!active || !dot || !ring || !portalHost) return undefined;
 
         const root = document.documentElement;
+        // Match the overlays' body-level stacking context. Fullscreen draws in
+        // the top layer, so move the same host there without remounting the cursor.
+        const placeCursor = () => (document.fullscreenElement ?? document.body).append(portalHost);
+        placeCursor();
         root.classList.add("has-custom-cursor");
 
         // Base centering — a CSS translate(-50%,-50%) would be clobbered by
@@ -214,20 +225,25 @@ const CustomCursor = () => {
             releaseMagnetic();
         };
 
-        document.addEventListener("pointermove", onPointerMove, { passive: true });
-        document.addEventListener("pointerover", onPointerOver, { passive: true });
-        document.addEventListener("pointerdown", onPointerDown, { passive: true });
-        document.addEventListener("pointerup", onPointerUp, { passive: true });
+        // Phone previews can stop propagation while handling their own gestures.
+        const pointerOptions = { capture: true, passive: true };
+        document.addEventListener("pointermove", onPointerMove, pointerOptions);
+        document.addEventListener("pointerover", onPointerOver, pointerOptions);
+        document.addEventListener("pointerdown", onPointerDown, pointerOptions);
+        document.addEventListener("pointerup", onPointerUp, pointerOptions);
+        document.addEventListener("fullscreenchange", placeCursor);
         root.addEventListener("mouseleave", onDocumentLeave);
 
         return () => {
-            document.removeEventListener("pointermove", onPointerMove);
-            document.removeEventListener("pointerover", onPointerOver);
-            document.removeEventListener("pointerdown", onPointerDown);
-            document.removeEventListener("pointerup", onPointerUp);
+            document.removeEventListener("pointermove", onPointerMove, pointerOptions);
+            document.removeEventListener("pointerover", onPointerOver, pointerOptions);
+            document.removeEventListener("pointerdown", onPointerDown, pointerOptions);
+            document.removeEventListener("pointerup", onPointerUp, pointerOptions);
+            document.removeEventListener("fullscreenchange", placeCursor);
             root.removeEventListener("mouseleave", onDocumentLeave);
             stopTicker();
             root.classList.remove("has-custom-cursor");
+            portalHost.remove();
         };
         // revertOnUpdate: without it, useGSAP only runs this cleanup on
         // final unmount, not between re-runs caused by `active` changing —
@@ -242,23 +258,24 @@ const CustomCursor = () => {
         // left to replace it, and neither cursor was visible. This makes
         // that toggle revert the previous run first, same as a normal
         // effect would.
-    }, { dependencies: [active], revertOnUpdate: true });
+    }, { dependencies: [active, portalHost], revertOnUpdate: true });
 
-    if (!active) return null;
+    if (!active || !portalHost) return null;
 
-    return (
+    return createPortal(
         <>
             <div
                 ref={ringRef}
                 aria-hidden="true"
-                className="pointer-events-none invisible fixed left-0 top-0 z-[300] h-[38px] w-[38px] rounded-full opacity-0 mix-blend-difference will-change-transform shadow-[inset_0_0_0_1px_rgba(217,236,255,0.55)]"
+                className="custom-cursor h-[38px] w-[38px] shadow-[inset_0_0_0_1px_rgba(217,236,255,0.55)]"
             />
             <div
                 ref={dotRef}
                 aria-hidden="true"
-                className="pointer-events-none invisible fixed left-0 top-0 z-[300] size-1.5 rounded-full bg-white-50 opacity-0 mix-blend-difference will-change-transform"
+                className="custom-cursor size-1.5 bg-white-50"
             />
-        </>
+        </>,
+        portalHost
     );
 };
 

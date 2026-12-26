@@ -27,6 +27,11 @@ section {
   cursor: none !important;
 }
 
+.custom-cursor {
+  /* Above the body-level dialogs (300) and boot loader (400). */
+  @apply pointer-events-none invisible fixed left-0 top-0 z-[401] rounded-full opacity-0 mix-blend-difference will-change-transform;
+}
+
 /* Boot loader (see src/components/BootLoader.jsx): freezes scroll while
    the entrance sequence owns the screen. The component itself removes
    this class on every exit path, including its hard-kill failsafe, so it
