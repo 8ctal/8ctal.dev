@@ -146,6 +146,7 @@ const WalletApp = ({ active, lang, reducedMotion }: AppPreviewProps) => {
                     <button
                         key={index}
                         type="button"
+                        data-tour-tap
                         aria-current={tab === index ? "page" : undefined}
                         onClick={() => setTab(index)}
                         className="flex h-full flex-1 flex-col items-center justify-center gap-[4px] text-[9.5px] font-medium transition-colors duration-200"

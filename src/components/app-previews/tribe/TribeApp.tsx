@@ -288,6 +288,7 @@ const Segment = ({ label, options, value, onChange, className }: SegmentProps) =
                 <button
                     key={option}
                     type="button"
+                    data-tour-tap
                     aria-pressed={value === index}
                     onClick={() => onChange(index)}
                     className={`flex-1 rounded-[11px] text-[13px] transition-colors duration-200 ${value === index ? "bg-[#2b2b2f] text-white" : "text-[#a5a5ab]"}`}

@@ -127,6 +127,7 @@ const TabBar = ({ t, value, onChange }: { t: GymStrings; value: number; onChange
             <button
                 key={index}
                 type="button"
+                data-tour-tap
                 aria-current={value === index ? "page" : undefined}
                 onClick={() => onChange(index)}
                 className={`flex h-[56px] flex-1 flex-col items-center justify-center gap-[4px] rounded-full text-[10px] transition-colors duration-200 ${

@@ -20,7 +20,7 @@ export const TabBar = ({ t, tab, onTab }: { t: Strings; tab: Tab; onTab: (tab: T
     <nav className="pch-tabs" aria-label={t.nav}>
         <i style={{ transform: `translateX(${TABS.findIndex((x) => x.id === tab) * 100}%)` }} />
         {TABS.map(({ id, icon: Icon }) => (
-            <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => onTab(id)}>
+            <button key={id} type="button" data-tour-tap aria-current={tab === id ? "page" : undefined} onClick={() => onTab(id)}>
                 <Icon size={23} /><span>{t.tabs[id]}</span>
             </button>
         ))}

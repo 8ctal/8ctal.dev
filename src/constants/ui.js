@@ -148,6 +148,43 @@ export const ui = {
       next: "App siguiente",
       goTo: (title) => `Ver ${title}`,
     },
+    tour: {
+      next: "Siguiente",
+      done: "Entendido",
+      skip: "Saltar",
+      help: "¿Cómo funciona?",
+      step: (n, of) => `Paso ${n} de ${of}`,
+      // Two lines of the tour's card at most, about 75 characters.
+      orbit: {
+        turn: {
+          title: "Gira la órbita",
+          mouse: "Arrastra, usa la rueda o las teclas ← → para ver otro proyecto.",
+          touch: "Desliza a los lados, o sigue bajando, para ver otro proyecto.",
+        },
+        tech: {
+          title: "Mira con qué está hecho",
+          mouse: "Pasa el mouse por cada pieza para ver su nombre.",
+          touch: "Toca cada pieza para ver su nombre.",
+        },
+        open: {
+          title: "Abre el proyecto",
+          mouse: "Haz clic en la tarjeta del frente para ver sus detalles.",
+          touch: "Toca la tarjeta del frente para ver sus detalles.",
+        },
+      },
+      phones: {
+        use: {
+          title: "Esta app funciona",
+          mouse: "Haz clic, arrastra y navega como en un teléfono real.",
+          touch: "Tócala, deslízala y navega como en tu propio teléfono.",
+        },
+        change: {
+          title: "Cambia de app",
+          mouse: "Con las flechas pasas a las demás, y todas se pueden usar.",
+          touch: "Con las flechas pasas a las demás, y todas se pueden usar.",
+        },
+      },
+    },
     cardStack: {
       goTo: (title) => `Ir a ${title}`,
       openLink: "Abrir enlace",
@@ -314,6 +351,42 @@ export const ui = {
       previous: "Previous app",
       next: "Next app",
       goTo: (title) => `View ${title}`,
+    },
+    tour: {
+      next: "Next",
+      done: "Got it",
+      skip: "Skip",
+      help: "How does it work?",
+      step: (n, of) => `Step ${n} of ${of}`,
+      orbit: {
+        turn: {
+          title: "Turn the orbit",
+          mouse: "Drag, use the wheel or the ← → keys to see another project.",
+          touch: "Swipe sideways, or keep scrolling, to see another project.",
+        },
+        tech: {
+          title: "See what it is made with",
+          mouse: "Move the mouse over each piece to see its name.",
+          touch: "Tap each piece to see its name.",
+        },
+        open: {
+          title: "Open the project",
+          mouse: "Click the card in front to see its details.",
+          touch: "Tap the card in front to see its details.",
+        },
+      },
+      phones: {
+        use: {
+          title: "This app works",
+          mouse: "Click, drag and find your way around, as on a real phone.",
+          touch: "Tap it, swipe it and find your way around, as on your own phone.",
+        },
+        change: {
+          title: "Switch apps",
+          mouse: "The arrows take you to the others, and you can use them all.",
+          touch: "The arrows take you to the others, and you can use them all.",
+        },
+      },
     },
     cardStack: {
       goTo: (title) => `Go to ${title}`,

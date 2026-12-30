@@ -10,6 +10,13 @@
     inset: 0;
     pointer-events: none;
     user-select: none;
+    transition: opacity 200ms ease-out;
+}
+
+/* While the guided tour shows how to turn the ring, the tiles would come and
+   go half inside its window. */
+html:has(.tour[data-step="turn"]) .tf-root {
+    opacity: 0;
 }
 
 .tf-slot {
@@ -57,12 +64,15 @@
     pointer-events: none;
 }
 
-/* Hit target tightly matches the clay tile's face (~72% of the 192px picture)
-   rather than its transparent shadow margin, so it never overlaps the project
-   card below or triggers on empty sky. */
-.tf-hit {
+/* The clay tile's face (~72% of the 192px picture). As a hit target
+   (.tf-hit) it leaves out the picture's transparent shadow margin, so it never
+   overlaps the project card below or triggers on empty sky. */
+.tf-face {
     position: absolute;
     inset: 14%;
+}
+
+.tf-hit {
     padding: 0;
     border: 0;
     border-radius: 24%;
@@ -325,8 +335,8 @@
     transition: opacity 140ms ease-out;
 }
 
-/* When a phone tooltip opens below the tile, hide the under-tile label in the
-   same spot so it never ghosts behind the blurred glass popover. */
+/* When the "+N" tile's list opens below it on phones, hide the under-tile
+   label in the same spot so it never ghosts behind the blurred glass popover. */
 .tf-slot[data-active][data-place="below"] .tf-label {
     opacity: 0;
 }

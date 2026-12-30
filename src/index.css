@@ -881,7 +881,7 @@ html.is-booting {
 /* Out of the tab order and out of the way of the hero's own CTA until the
    cards exist. */
 .hero-stage[data-phase="hero"] .orbit-layer,
-.hero-stage[data-phase="emerge"] :is(.orbit-hud, .orbit-skip) {
+.hero-stage[data-phase="emerge"] :is(.orbit-hud, .orbit-links) {
   visibility: hidden;
 }
 
@@ -1090,11 +1090,17 @@ html.is-booting {
   transform: none;
 }
 
-.orbit-skip {
+.orbit-links {
   position: absolute;
   z-index: 1;
   bottom: 2.25rem;
   left: 5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.orbit-skip {
   padding: 0.5rem 0;
   font-size: 0.875rem;
   color: var(--color-blue-50);
@@ -1107,7 +1113,23 @@ html.is-booting {
   text-underline-offset: 4px;
 }
 
-:is(.orbit-card, .orbit-step, .orbit-dot, .orbit-skip):focus-visible {
+/* Opens the guided tour again (OrbitTour.tsx). */
+.orbit-help {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--color-blue-50);
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.orbit-help:hover {
+  color: #fff;
+}
+
+:is(.orbit-card, .orbit-step, .orbit-dot, .orbit-skip, .orbit-help):focus-visible {
   outline: 2px solid var(--color-white-50);
   outline-offset: 3px;
 }
@@ -1130,6 +1152,11 @@ html.is-booting {
   z-index: 1;
 }
 
+/* The guided tour's window over the technologies reaches up to the heading. */
+html:has(.tour[data-step="tech"]) .orbit-static > :first-child {
+  opacity: 0;
+}
+
 .orbit-static .orbit-ring {
   position: relative;
   inset: auto;
@@ -1149,6 +1176,13 @@ html.is-booting {
 .orbit-static .orbit-card--phone {
   width: 8.5rem;
   height: 17.5rem;
+}
+
+.orbit-static .orbit-help {
+  position: absolute;
+  z-index: 2;
+  top: 6.5rem;
+  right: 1.25rem;
 }
 
 /* The still frames its hole at 73.5% / 40.5%; this puts that point on the
@@ -1340,11 +1374,12 @@ html.is-booting {
   width: 1.125rem;
 }
 
-.hero-stage--phone .orbit-skip {
+.hero-stage--phone .orbit-links {
   top: 5.5rem;
   right: 1.25rem;
   bottom: auto;
   left: auto;
+  flex-direction: row-reverse;
 }
 
 .gradient-line {

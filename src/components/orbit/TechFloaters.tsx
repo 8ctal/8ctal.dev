@@ -18,8 +18,13 @@ export interface TechFloatersProps {
     technologies: string[];
     /** True once the ring has settled on this project; false while it turns. */
     visible: boolean;
-    /** Smaller layout for phones. */
+    /** Smaller layout for phones: every tile has its name under it, so only
+     *  the "+N" tile, whose names are not on screen, answers a tap. */
     compact?: boolean;
+    /** Tile whose label the guided tour is showing (see OrbitTour.tsx). */
+    demoIndex?: number | null;
+    /** The visitor opened a tile's label themselves. */
+    onInspect?: () => void;
 }
 
 // MotionPreference.jsx and Language.jsx are untyped JS whose contexts default
@@ -57,7 +62,7 @@ type Box = {
     skyTop: number;
     /** OrbitStatic: keep the sky over the front card, off its neighbours. */
     narrowSky: boolean;
-    /** The phone stage's "skip projects" link, which the tiles keep clear of. */
+    /** The phone stage's "skip projects" and help links, which the tiles keep clear of. */
     skip: { left: number; bottom: number } | null;
 };
 
@@ -84,7 +89,8 @@ const FACE_BOTTOM = 0.8;
 
 const TUCK_MS = 200;
 const TRAVEL = 18;
-/** How long a tapped tile's glass label stays visible on touch devices. */
+/** How long a tapped tile's glass label stays visible on a touch screen wide
+ *  enough for the desktop layout. */
 const TAP_BRIEF_MS = 1800;
 
 // Every tile is ~4 KB, so warming the whole set once (when the browser is
@@ -107,7 +113,7 @@ const preloadAll = () => {
     else setTimeout(run, 1200);
 };
 
-const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersProps) => {
+const TechFloaters = ({ technologies, visible, compact = false, demoIndex = null, onInspect }: TechFloatersProps) => {
     const { reducedMotion } = useSiteMotion();
     const { language } = useSiteLanguage();
     const strings = STRINGS[language === "en" ? "en" : "es"];
@@ -186,7 +192,7 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
         // above it, so there the sky is the ring's own top strip.
         const ring = rootRef.current?.closest(".orbit-static")?.querySelector(".orbit-ring");
         const skyTop = ring ? ring.getBoundingClientRect().top : SKY_TOP;
-        const sk = rootRef.current?.closest(".hero-stage")?.querySelector(".orbit-skip")?.getBoundingClientRect();
+        const sk = rootRef.current?.closest(".hero-stage")?.querySelector(".orbit-links")?.getBoundingClientRect();
         const skip = sk && sk.width ? { left: sk.left, bottom: sk.bottom } : null;
         const next: Box = {
             left: r.left,
@@ -278,7 +284,7 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
 
     const tileCount = layout.tiles.length;
     const safeRoving = tileCount > 0 ? Math.min(rovingIndex, tileCount - 1) : 0;
-    const rawActive = hoveredIndex ?? focusedIndex ?? tappedIndex;
+    const rawActive = hoveredIndex ?? focusedIndex ?? tappedIndex ?? demoIndex;
     const activeIndex = rawActive !== null && rawActive < tileCount ? rawActive : null;
 
     // Slight pointer parallax on desktop: one rAF per pointer move, written
@@ -360,6 +366,8 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
             }
             return;
         }
+        // Phones have one interactive tile at most: the arrows turn the ring.
+        if (compact) return;
 
         let next: number | null = null;
         if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (safeRoving + 1) % tileCount;
@@ -387,6 +395,7 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
     const handlePointerEnter = (i: number, e: ReactPointerEvent<HTMLButtonElement>) => {
         if (e.pointerType === "touch") return;
         setHoveredIndex(i);
+        onInspect?.();
     };
 
     const handlePointerLeave = (i: number, e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -398,6 +407,7 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
         setRovingIndex(i);
         if (pointerFocusRef.current) return;
         setFocusedIndex(i);
+        onInspect?.();
     };
 
     const handleBlur = (i: number) => {
@@ -406,15 +416,15 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
 
     const handleClick = (tile: Tile, i: number) => {
         window.clearTimeout(tapTimerRef.current);
+        onInspect?.();
         if (tile.kind === "more") {
             // "+N" toggles open/closed on tap or click so every hidden name
             // stays readable without timing out mid-read.
             setTappedIndex((cur) => (cur === i ? null : i));
             return;
         }
-        // On phones / touch, tapping a normal tile shows its glass label
-        // briefly (useful when an under-tile label is truncated on small widths).
-        if (compact || lastPointerTypeRef.current === "touch") {
+        // Touch has no hover: a tap shows the label briefly instead.
+        if (lastPointerTypeRef.current === "touch") {
             setTappedIndex((cur) => {
                 if (cur === i) return null;
                 tapTimerRef.current = window.setTimeout(() => {
@@ -450,6 +460,36 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
             ? strings.moreAria(tile.hidden.map((h) => h.label))
             : tile.icon.label;
         const underLabel = isMore ? strings.more : tile.icon.label;
+        // Its name is already written under it, so there is nothing to open.
+        const isPlain = compact && !isMore;
+
+        const visual = (
+            <span className="tf-visual">
+                <span className="tf-lift">
+                    <span className="tf-bob">
+                        <span className="tf-sway">
+                            {isMore ? (
+                                <span className="tf-text tf-more" aria-hidden="true">
+                                    +{tile.hidden.length}
+                                </span>
+                            ) : tile.icon.src ? (
+                                <img
+                                    className="tf-img"
+                                    src={tile.icon.src}
+                                    alt=""
+                                    draggable={false}
+                                    decoding="async"
+                                />
+                            ) : (
+                                <span className="tf-text" aria-hidden="true">
+                                    {tile.icon.label}
+                                </span>
+                            )}
+                        </span>
+                    </span>
+                </span>
+            </span>
+        );
 
         return (
             <span
@@ -469,67 +509,51 @@ const TechFloaters = ({ technologies, visible, compact = false }: TechFloatersPr
                         parRefs.current[i] = el;
                     }}
                 >
-                    <button
-                        ref={(el) => {
-                            hitRefs.current[i] = el;
-                        }}
-                        type="button"
-                        className="tf-hit"
-                        tabIndex={interactive && i === safeRoving ? 0 : -1}
-                        aria-label={ariaLabel}
-                        aria-expanded={isMore ? isActive : undefined}
-                        onPointerDown={handlePointerDown}
-                        onPointerEnter={(e) => handlePointerEnter(i, e)}
-                        onPointerLeave={(e) => handlePointerLeave(i, e)}
-                        onFocus={() => handleFocus(i)}
-                        onBlur={() => handleBlur(i)}
-                        onClick={() => handleClick(tile, i)}
-                    >
-                        <span className="tf-visual">
-                            <span className="tf-lift">
-                                <span className="tf-bob">
-                                    <span className="tf-sway">
-                                        {isMore ? (
-                                            <span className="tf-text tf-more" aria-hidden="true">
-                                                +{tile.hidden.length}
-                                            </span>
-                                        ) : tile.icon.src ? (
-                                            <img
-                                                className="tf-img"
-                                                src={tile.icon.src}
-                                                alt=""
-                                                draggable={false}
-                                                decoding="async"
-                                            />
-                                        ) : (
-                                            <span className="tf-text" aria-hidden="true">
-                                                {tile.icon.label}
-                                            </span>
-                                        )}
-                                    </span>
-                                </span>
-                            </span>
+                    {isPlain ? (
+                        <span className="tf-face" role="img" aria-label={ariaLabel}>
+                            {visual}
                         </span>
-                    </button>
-                    <span
-                        ref={(el) => {
-                            tipRefs.current[i] = el;
-                        }}
-                        className={isMore ? "tf-tip tf-tip--more" : "tf-tip"}
-                        aria-hidden="true"
-                    >
-                        {isMore ? (
-                            <span className="tf-tip-list">
-                                {tile.hidden.map((h) => (
-                                    <span key={h.label} className="tf-tip-item">
-                                        {h.label}
+                    ) : (
+                        <>
+                            <button
+                                ref={(el) => {
+                                    hitRefs.current[i] = el;
+                                }}
+                                type="button"
+                                className="tf-face tf-hit"
+                                tabIndex={interactive && (compact || i === safeRoving) ? 0 : -1}
+                                aria-label={ariaLabel}
+                                aria-expanded={isMore ? isActive : undefined}
+                                onPointerDown={handlePointerDown}
+                                onPointerEnter={(e) => handlePointerEnter(i, e)}
+                                onPointerLeave={(e) => handlePointerLeave(i, e)}
+                                onFocus={() => handleFocus(i)}
+                                onBlur={() => handleBlur(i)}
+                                onClick={() => handleClick(tile, i)}
+                            >
+                                {visual}
+                            </button>
+                            <span
+                                ref={(el) => {
+                                    tipRefs.current[i] = el;
+                                }}
+                                className={isMore ? "tf-tip tf-tip--more" : "tf-tip"}
+                                aria-hidden="true"
+                            >
+                                {isMore ? (
+                                    <span className="tf-tip-list">
+                                        {tile.hidden.map((h) => (
+                                            <span key={h.label} className="tf-tip-item">
+                                                {h.label}
+                                            </span>
+                                        ))}
                                     </span>
-                                ))}
+                                ) : (
+                                    tile.icon.label
+                                )}
                             </span>
-                        ) : (
-                            tile.icon.label
-                        )}
-                    </span>
+                        </>
+                    )}
                 </span>
                 {layout.sky && compact && (
                     <span className="tf-label" aria-hidden="true">

@@ -105,6 +105,7 @@ const AdipackApp = ({ active, lang, reducedMotion }: AppPreviewProps) => {
                         <button
                             key={index}
                             type="button"
+                            data-tour-tap
                             aria-current={selected ? "page" : undefined}
                             onClick={() => (index === REGISTER ? openRegister({}) : setTab(index))}
                             className={`flex flex-1 flex-col items-center gap-[4px] text-[10.5px] ${selected ? "font-medium text-white" : "text-[#a5a5b2]"}`}

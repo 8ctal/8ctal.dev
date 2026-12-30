@@ -3,11 +3,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import TitleHeader from "../TitleHeader";
 import OrbitCard from "./OrbitCard";
 import OrbitControls from "./OrbitControls";
+import OrbitTour, { OrbitHelp } from "./OrbitTour";
 import ProjectCaption from "./ProjectCaption";
 import TechFloaters from "./TechFloaters";
 import { clamp, frontRestRect, layoutRing, lerp, mod, placeSlot, projectOnDisc, ringOffset, type OrbitCamera } from "./orbitMath";
-import type { OrbitStrings, Project, ShowcaseStrings } from "./types";
+import type { OrbitStrings, OrbitTourStrings, Project, ShowcaseStrings } from "./types";
 import { useRingDrag } from "./useRingDrag";
+import { useTour } from "../tour/useTour";
 
 const CAMERA: OrbitCamera = { distance: 22, elevation: -9, roll: -16, azimuth: 0, fov: 42 };
 const RING_RADIUS = 11;
@@ -17,11 +19,13 @@ type OrbitStaticProps = {
     initialIndex: number;
     onIndexChange: (index: number) => void;
     onOpen: (project: Project) => void;
+    modalOpen: boolean;
     reducedMotion: boolean;
     /** Phones and tablets: the floating tech icons get the smaller layout. */
     compact?: boolean;
     t: OrbitStrings;
     showcase: ShowcaseStrings & { sub: string };
+    tourStrings: OrbitTourStrings;
 };
 
 /**
@@ -31,7 +35,7 @@ type OrbitStaticProps = {
  * mounted, and the animation loop exists only while the ring is turning.
  */
 const OrbitStatic = ({
-    projects, initialIndex, onIndexChange, onOpen, reducedMotion, compact = false, t, showcase,
+    projects, initialIndex, onIndexChange, onOpen, modalOpen, reducedMotion, compact = false, t, showcase, tourStrings,
 }: OrbitStaticProps) => {
     const n = projects.length;
     const start = clamp(initialIndex, 0, n - 1);
@@ -45,6 +49,11 @@ const OrbitStatic = ({
     const [settled, setSettled] = useState(true);
     const [inView, setInView] = useState(false);
     const [active, setActive] = useState(start);
+    /** What the visitor has done on their own, for the guided tour. */
+    const [turns, setTurns] = useState(0);
+    const [inspected, setInspected] = useState(0);
+    const [demoTile, setDemoTile] = useState<number | null>(null);
+    const tour = useTour("orbit", { ready: settled && inView && !modalOpen, known: modalOpen });
     /** Set once the section is close to the screen, to start its downloads. */
     const [near, setNear] = useState(false);
     const motion = useRef({ pos: start, want: start, from: 0, raf: 0, last: 0, front: start });
@@ -104,25 +113,34 @@ const OrbitStatic = ({
     }, [draw, n, onIndexChange, reducedMotion]);
 
     const goTo = useCallback((index: number) => {
+        setTurns((count) => count + 1);
         const { pos } = motion.current;
         let turn = mod(index - pos, n);
         if (turn > n / 2) turn -= n;
         turnTo(Math.round(pos + turn));
     }, [n, turnTo]);
 
-    const step = useCallback((by: 1 | -1) => turnTo(Math.round(motion.current.want) + by), [turnTo]);
+    const step = useCallback((by: 1 | -1) => {
+        setTurns((count) => count + 1);
+        turnTo(Math.round(motion.current.want) + by);
+    }, [turnTo]);
 
-    useRingDrag(ringRef, {
+    const drag = {
         stepPx: () => (ringRef.current?.offsetWidth ?? 390) * 0.55,
         onStart: () => {
             motion.current.from = motion.current.pos;
         },
         // With motion reduced a swipe still works, but only its result shows.
-        onMove: (turned) => {
+        onMove: (turned: number) => {
             if (!reducedMotion) turnTo(motion.current.from + turned);
         },
-        onEnd: (turned) => turnTo(Math.round(motion.current.from + turned)),
-    });
+        /** `demo`: it is the guided tour turning the ring, not the visitor. */
+        onEnd: (turned: number, demo = false) => {
+            if (!demo) setTurns((count) => count + 1);
+            turnTo(Math.round(motion.current.from + turned));
+        },
+    };
+    useRingDrag(ringRef, drag);
 
     // A neighbour that has just been mounted has no transform yet, so the ring
     // is laid out again before the browser paints it.
@@ -153,6 +171,7 @@ const OrbitStatic = ({
     return (
         <section id="work" className="orbit-static" data-in-view={inView}>
             <TitleHeader title={showcase.title} sub={showcase.sub} />
+            <OrbitHelp onClick={tour.start} label={tourStrings.help} />
             <div
                 className="orbit-static-body"
                 role="group"
@@ -190,9 +209,9 @@ const OrbitStatic = ({
                     )}
                 </div>
                 <div ref={slotRef} className="orbit-front-slot">
-                    <TechFloaters technologies={projects[active].technologies ?? []} visible={settled && inView} compact={compact} />
+                    <TechFloaters technologies={projects[active].technologies ?? []} visible={settled && inView} compact={compact} demoIndex={demoTile} onInspect={() => setInspected((count) => count + 1)} />
                 </div>
-                <div aria-live="polite">
+                <div aria-live={tour.open ? "off" : "polite"}>
                     <ProjectCaption
                         key={projects[active].id}
                         project={projects[active]}
@@ -202,6 +221,25 @@ const OrbitStatic = ({
                     />
                 </div>
                 <OrbitControls projects={projects} active={active} onGo={goTo} onStep={step} t={t} />
+                {/* Inside the section's body: its arrow keys work from the tour's card. */}
+                {tour.open && (
+                    <OrbitTour
+                        slotRef={slotRef}
+                        unit={() => unitRef.current?.offsetWidth || Math.min(0.7 * window.innerWidth, 432)}
+                        below={compact ? 0.54 : 0.36}
+                        isPhone={projects[active].category === "mobile"}
+                        hasTileNames={!compact}
+                        drag={{ px: drag.stepPx, start: drag.onStart, move: drag.onMove, end: (turned) => drag.onEnd(turned, true) }}
+                        onStep={step}
+                        onTile={setDemoTile}
+                        turns={turns}
+                        inspected={inspected}
+                        scrolls
+                        reducedMotion={reducedMotion}
+                        onClose={tour.close}
+                        t={tourStrings}
+                    />
+                )}
             </div>
         </section>
     );

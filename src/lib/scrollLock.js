@@ -5,7 +5,7 @@
 //   html and body.
 // - A classic scrollbar: removing it would shift the fixed navbar by its
 //   width, so it stays, and wheel and scrolling keys are cancelled unless
-//   something inside `root` can scroll that way.
+//   something inside `roots` can scroll that way.
 
 const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
 const TYPING = "input, textarea, select, [contenteditable]";
@@ -24,8 +24,9 @@ const scrollableBetween = (target, root, dy) => {
     return null;
 };
 
-/** Returns the function that unlocks. */
-export function lockPageScroll(root) {
+/** `roots`: the element, or elements, that may still scroll inside. Returns the
+ * function that unlocks. */
+export function lockPageScroll(roots) {
     const html = document.documentElement;
     const body = document.body;
 
@@ -39,9 +40,11 @@ export function lockPageScroll(root) {
         };
     }
 
-    const inside = (target) => target instanceof Node && root?.contains(target);
+    const rootOf = (target) =>
+        target instanceof Node ? [roots].flat().find((root) => root?.contains(target)) : undefined;
     const onWheel = (e) => {
-        if (!inside(e.target) || !scrollableBetween(e.target, root, e.deltaY)) e.preventDefault();
+        const root = rootOf(e.target);
+        if (!root || !scrollableBetween(e.target, root, e.deltaY)) e.preventDefault();
     };
     const onKey = (e) => {
         if (!SCROLL_KEYS.has(e.key) || e.defaultPrevented) return;
@@ -49,7 +52,8 @@ export function lockPageScroll(root) {
         // Typing a space, or pressing a button with it, is not a scroll.
         if (el?.closest(TYPING) || (e.key === " " && el?.closest("button, a"))) return;
         const dy = e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Home" ? -1 : 1;
-        if (!inside(el) || !scrollableBetween(el, root, dy)) e.preventDefault();
+        const root = rootOf(el);
+        if (!root || !scrollableBetween(el, root, dy)) e.preventDefault();
     };
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey);

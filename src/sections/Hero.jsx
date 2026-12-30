@@ -165,6 +165,8 @@ const Hero = () => {
         onOpen: setOpenProject,
         t: t.orbit,
         showcase: t.showcase,
+        tourStrings: t.tour,
+        modalOpen: openProject !== null,
     };
 
     return (
@@ -188,14 +190,14 @@ const Hero = () => {
                     <OrbitStatic {...orbit} reducedMotion={reducedMotion} compact={isMobile} />
                 </>
             ) : isPhone ? (
-                <PhoneStage {...orbit} modalOpen={openProject !== null} phone={t.heroPhone} sliderWords={sliderWords}>
+                <PhoneStage {...orbit} phone={t.heroPhone} sliderWords={sliderWords}>
                     <HeroBackdrop />
                     <div className="hero-layout">
                         <HeroCopy />
                     </div>
                 </PhoneStage>
             ) : (
-                <HeroStage {...orbit} modalOpen={openProject !== null}>
+                <HeroStage {...orbit}>
                     <HeroBackdrop />
                     <div className="hero-layout">
                         <HeroCopy />

@@ -1,10 +1,12 @@
 import * as React from "react";
-import { ChevronLeft, ChevronRight, Hand, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleHelp, Hand, Pause, Play } from "lucide-react";
 
 import { useLanguage } from "../context/Language";
 import { cn } from "../lib/cn";
 import AppPreviewPhone from "./app-previews/AppPreviewPhone";
 import PhoneFrame, { PHONE_ASPECT_RATIO } from "./app-previews/ui/PhoneFrame";
+import PhonesTour from "./tour/PhonesTour";
+import { useTour } from "./tour/useTour";
 
 const MOBILE_BREAKPOINT = 768;
 const AUTO_ADVANCE_MS = 5000;
@@ -26,9 +28,10 @@ function useIsMobile() {
 }
 
 /** `near`: within a screen of the viewport, worth loading the app.
- * `visible`: actually on screen, worth running it. */
+ * `visible`: actually on screen, worth running it.
+ * `centred`: most of it on screen, worth explaining. */
 function useProximity(ref) {
-    const [state, setState] = React.useState({ near: false, visible: false });
+    const [state, setState] = React.useState({ near: false, visible: false, centred: false });
 
     React.useEffect(() => {
         const el = ref.current;
@@ -41,11 +44,17 @@ function useProximity(ref) {
             ([entry]) => setState((prev) => ({ ...prev, visible: entry.isIntersecting })),
             { threshold: 0.15 }
         );
+        const centredObserver = new IntersectionObserver(
+            ([entry]) => setState((prev) => ({ ...prev, centred: entry.isIntersecting })),
+            { threshold: 0.6 }
+        );
         nearObserver.observe(el);
         visibleObserver.observe(el);
+        centredObserver.observe(el);
         return () => {
             nearObserver.disconnect();
             visibleObserver.disconnect();
+            centredObserver.disconnect();
         };
     }, [ref]);
 
@@ -88,7 +97,14 @@ export const PhoneCarousel = ({ projects, className, onChangeIndex, forceReduced
     const [hasInteracted, setHasInteracted] = React.useState(false);
     const isMobile = useIsMobile();
     const stageRef = React.useRef(null);
-    const { near, visible } = useProximity(stageRef);
+    const controlsRef = React.useRef(null);
+    const { near, visible, centred } = useProximity(stageRef);
+    // For the guided tour: how many times the visitor has used the app, and
+    // has chosen another one.
+    const [used, setUsed] = React.useState(0);
+    const [chosen, setChosen] = React.useState(0);
+    const [knows, setKnows] = React.useState(false);
+    const tour = useTour("phones", { ready: centred, known: knows });
 
     const goTo = React.useCallback(
         (getNext) =>
@@ -117,6 +133,12 @@ export const PhoneCarousel = ({ projects, className, onChangeIndex, forceReduced
         return () => window.clearInterval(interval);
     }, [visible, isPaused, isHovering, isFocused, forceReducedMotion, count, goTo]);
 
+    // The carousel holds still from the tour on: moving by itself would take
+    // the app away from someone who has just been shown how to use it.
+    React.useEffect(() => {
+        if (tour.open) setIsPaused(true);
+    }, [tour.open]);
+
     if (!count) return null;
 
     // Choosing a phone by hand also ends the auto-advance: it would take the
@@ -124,12 +146,15 @@ export const PhoneCarousel = ({ projects, className, onChangeIndex, forceReduced
     // starts it again.
     const choose = (getNext) => {
         setIsPaused(true);
+        setChosen((times) => times + 1);
         goTo(getNext);
     };
 
     const handleAppInteraction = () => {
         setIsPaused(true);
         setHasInteracted(true);
+        if (tour.open) setUsed((times) => times + 1);
+        else setKnows(true); // no tour needed: they are already playing with it
     };
 
     const phoneWidth = isMobile ? 280 : 350;
@@ -168,6 +193,7 @@ export const PhoneCarousel = ({ projects, className, onChangeIndex, forceReduced
                     return (
                         <div
                             key={project.id}
+                            data-active={isActive}
                             className={cn(
                                 "absolute left-1/2 top-0 transition-[transform,opacity] duration-700 ease-in-out",
                                 isActive ? "z-20 opacity-100" : isSide ? "z-10 opacity-30 hover:opacity-50" : "opacity-0 pointer-events-none"
@@ -224,22 +250,25 @@ export const PhoneCarousel = ({ projects, className, onChangeIndex, forceReduced
                 })}
             </div>
 
-            {/* Fixed-height row, so the hint leaving doesn't shift the page. */}
+            {/* Opens the guided tour. Fixed-height row, so the text changing
+                doesn't shift the page. */}
             <div className="mt-5 flex h-8 items-center justify-center">
-                <p
-                    aria-hidden={hasInteracted}
-                    className={cn(
-                        "flex items-center gap-2 text-sm font-medium text-white-50 transition-[opacity,translate] duration-500",
-                        hasInteracted && "pointer-events-none translate-y-1 opacity-0"
-                    )}
+                <button
+                    type="button"
+                    onClick={tour.start}
+                    className="flex h-full cursor-pointer items-center gap-2 px-3 text-sm font-medium text-white-50 transition-colors duration-300 hover:text-white"
                 >
-                    <Hand className="size-4" aria-hidden="true" />
-                    {t.phoneCarousel.hint}
-                </p>
+                    {hasInteracted ? (
+                        <CircleHelp className="size-4" aria-hidden="true" />
+                    ) : (
+                        <Hand className="size-4" aria-hidden="true" />
+                    )}
+                    {hasInteracted ? t.tour.help : t.phoneCarousel.hint}
+                </button>
             </div>
 
             {count > 1 && (
-                <div className="mt-3 flex justify-center items-center gap-4">
+                <div ref={controlsRef} className="mx-auto mt-3 flex w-fit justify-center items-center gap-4">
                     <CarouselButton onClick={() => choose((index) => index - 1)} label={t.phoneCarousel.previous}>
                         <ChevronLeft className="h-5 w-5" />
                     </CarouselButton>
@@ -253,6 +282,20 @@ export const PhoneCarousel = ({ projects, className, onChangeIndex, forceReduced
                         <ChevronRight className="h-5 w-5" />
                     </CarouselButton>
                 </div>
+            )}
+
+            {tour.open && (
+                <PhonesTour
+                    stageRef={stageRef}
+                    controlsRef={controlsRef}
+                    phoneWidth={phoneWidth}
+                    onNext={() => goTo((index) => index + 1)}
+                    used={used}
+                    chosen={chosen}
+                    reducedMotion={forceReducedMotion}
+                    onClose={tour.close}
+                    t={t.tour}
+                />
             )}
         </div>
     );

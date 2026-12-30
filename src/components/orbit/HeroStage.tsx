@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import HeroExperience from "../models/hero_models/HeroExperience";
 import OrbitCard from "./OrbitCard";
 import OrbitControls from "./OrbitControls";
+import OrbitTour, { OrbitHelp } from "./OrbitTour";
 import ProjectCaption from "./ProjectCaption";
 import TechFloaters from "./TechFloaters";
 import {
@@ -10,8 +11,9 @@ import {
     type OrbitCamera,
 } from "./orbitMath";
 import { currentWord, emWidth, fillFlyWord, poseFlyWord, pullAngle } from "./stageWord";
-import type { OrbitStrings, Project, ShowcaseStrings } from "./types";
+import type { OrbitStrings, OrbitTourStrings, Project, ShowcaseStrings } from "./types";
 import { useRingDrag } from "./useRingDrag";
+import { useTour } from "../tour/useTour";
 
 /** Scroll spent on each part, in viewport heights. */
 const INTRO = 1.7;
@@ -44,6 +46,7 @@ type HeroStageProps = {
     modalOpen: boolean;
     t: OrbitStrings;
     showcase: ShowcaseStrings;
+    tourStrings: OrbitTourStrings;
 };
 
 /** Where the hole sits at rest, matching the hero's own responsive layout. */
@@ -70,7 +73,7 @@ function restFocus(w: number, h: number): [number, number] {
  * it when a different project reaches the front.
  */
 const HeroStage = ({
-    children, projects, initialIndex, onIndexChange, onOpen, modalOpen, t, showcase,
+    children, projects, initialIndex, onIndexChange, onOpen, modalOpen, t, showcase, tourStrings,
 }: HeroStageProps) => {
     const n = projects.length;
     const total = 1 + INTRO + STEP * (n - 1) + TAIL;
@@ -92,6 +95,11 @@ const HeroStage = ({
     const [active, setActive] = useState(clamp(initialIndex, 0, n - 1));
     /** The front card is at rest and on screen: what TechFloaters waits for. */
     const [settled, setSettled] = useState(false);
+    /** What the visitor has done on their own, for the guided tour. */
+    const [turns, setTurns] = useState(0);
+    const [inspected, setInspected] = useState(0);
+    const [demoTile, setDemoTile] = useState<number | null>(null);
+    const tour = useTour("orbit", { ready: settled && !modalOpen, known: modalOpen });
     // The ring's pictures wait for the first scroll, or for the hero to have
     // had the network to itself for a while.
     const [loadCards, setLoadCards] = useState(false);
@@ -131,8 +139,10 @@ const HeroStage = ({
         });
     }, []);
 
-    /** Turns the ring to a project the short way round and moves the page with it. */
-    const goTo = useCallback((index: number) => {
+    /** Turns the ring to a project the short way round and moves the page with it.
+     *  `demo`: it is the guided tour turning it, not the visitor. */
+    const goTo = useCallback((index: number, demo = false) => {
+        if (!demo) setTurns((count) => count + 1);
         const m = motion.current;
         const from = m.pos ?? 0;
         let turn = mod(index - from, n);
@@ -149,16 +159,17 @@ const HeroStage = ({
         goTo(mod(heading + by, n));
     }, [goTo, n]);
 
-    useRingDrag(ringRef, {
+    const drag = {
         stepPx: () => Math.min(window.innerHeight * 0.55, window.innerWidth * 0.4),
         onStart: () => {
             motion.current.dragFrom = motion.current.pos ?? 0;
         },
-        onMove: (turned) => {
+        onMove: (turned: number) => {
             motion.current.dragTo = motion.current.dragFrom + turned;
         },
-        onEnd: (turned) => goTo(mod(Math.round(motion.current.dragFrom + turned), n)),
-    });
+        onEnd: (turned: number, demo = false) => goTo(mod(Math.round(motion.current.dragFrom + turned), n), demo),
+    };
+    useRingDrag(ringRef, drag);
 
     useEffect(() => {
         if (modalOpen) return undefined;
@@ -462,10 +473,10 @@ const HeroStage = ({
                         ))}
                     </div>
                     <div ref={slotRef} className="orbit-front-slot">
-                        <TechFloaters technologies={projects[active].technologies ?? []} visible={settled} />
+                        <TechFloaters technologies={projects[active].technologies ?? []} visible={settled} demoIndex={demoTile} onInspect={() => setInspected((count) => count + 1)} />
                     </div>
                     <div ref={hudRef} className="orbit-hud">
-                        <div aria-live="polite">
+                        <div aria-live={tour.open ? "off" : "polite"}>
                             <ProjectCaption
                                 key={projects[active].id}
                                 project={projects[active]}
@@ -474,10 +485,29 @@ const HeroStage = ({
                                 className="orbit-caption"
                             />
                         </div>
-                        <OrbitControls projects={projects} active={active} onGo={goTo} onStep={step} t={t} />
+                        <OrbitControls projects={projects} active={active} onGo={(index) => goTo(index)} onStep={step} t={t} />
                     </div>
-                    <a href="/#counter" className="orbit-skip">{t.skip}</a>
+                    <div className="orbit-links">
+                        <a href="/#counter" className="orbit-skip">{t.skip}</a>
+                        <OrbitHelp onClick={tour.start} label={tourStrings.help} />
+                    </div>
                 </div>
+                {tour.open && (
+                    <OrbitTour
+                        slotRef={slotRef}
+                        unit={() => Math.min(0.56 * window.innerHeight, 0.36 * window.innerWidth)}
+                        below={0.34}
+                        isPhone={projects[active].category === "mobile"}
+                        hasTileNames
+                        drag={{ px: drag.stepPx, start: drag.onStart, move: drag.onMove, end: (turned) => drag.onEnd(turned, true) }}
+                        onStep={step}
+                        onTile={setDemoTile}
+                        turns={turns}
+                        inspected={inspected}
+                        onClose={tour.close}
+                        t={tourStrings}
+                    />
+                )}
 
                 <span className="hero-progress" aria-hidden="true"><span ref={barRef} /></span>
             </div>

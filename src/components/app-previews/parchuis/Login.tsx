@@ -132,7 +132,7 @@ const Login = ({ t, active, reducedMotion, onEnter }: LoginProps) => {
                 </div>
                 <p className="pch-h1">{t.title}</p>
                 <p className="pch-lead">{t.subtitle}</p>
-                <button type="button" className="pch-btn pch-btn-line" onClick={onEnter}><GoogleMark />{t.google}</button>
+                <button type="button" className="pch-btn pch-btn-line" data-tour-tap onClick={onEnter}><GoogleMark />{t.google}</button>
                 <button type="button" className="pch-btn pch-btn-soft" onClick={() => open("email")}><Mail size={22} />{t.email}</button>
                 <p className="pch-terms">{t.terms}</p>
             </div>

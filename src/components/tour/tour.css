@@ -1,0 +1,258 @@
+/* The guided tour (GuidedTour.tsx). Above the page and its navbar, on the
+   level of the modals; the custom cursor stays over it. Position, size and the
+   veil's holes are written from script. */
+.tour {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    pointer-events: none;
+}
+
+.tour-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+    background: rgb(0 0 0 / 0.62);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+    animation: tour-in 0.35s ease-out;
+    /* A swipe over the veil is not for the page. */
+    touch-action: none;
+}
+
+/* What floats over the page would show through the holes, sharp and clickable. */
+html:has(.tour) :is(.navbar, .cv-btn) {
+    opacity: 0;
+    pointer-events: none;
+}
+
+html:has(.tour) .navbar * {
+    pointer-events: none;
+}
+
+/* The rim of a hole. The main one breathes, to say "here". */
+.tour-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border: 1px solid var(--color-glass-border-strong);
+}
+
+.tour-frame[data-main="true"] {
+    border-color: var(--color-white-50);
+}
+
+.tour-frame[data-main="true"]::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 2px solid var(--color-white-50);
+    animation: tour-breathe 1.8s ease-out infinite;
+}
+
+.tour-hand {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 76px;
+    height: 76px;
+    opacity: 0;
+    will-change: transform, opacity;
+}
+
+/* Turns about the fingertip (TIP in tourHand.ts), so a press stays on its point. */
+.tour-hand img {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    transform: rotate(-10deg);
+    transform-origin: 38.7% 6.6%;
+    transition: transform 0.16s ease-out;
+    filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.5));
+}
+
+.tour-hand[data-press="true"] img {
+    transform: rotate(-10deg) scale(0.88);
+}
+
+/* The mark a finger leaves on the glass. */
+.tour-hand::before {
+    content: "";
+    position: absolute;
+    top: 6.6%;
+    left: 38.7%;
+    width: 52px;
+    height: 52px;
+    margin: -26px 0 0 -26px;
+    border: 2px solid #fff;
+    border-radius: 9999px;
+    background: rgb(217 236 255 / 0.35);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: transform 0.22s ease-out, opacity 0.22s ease-out;
+}
+
+.tour-hand[data-press="true"]::before {
+    opacity: 1;
+    transform: none;
+}
+
+/* One size for every step, screen and language. */
+.tour .tour-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: min(20rem, 100vw - 2rem);
+    height: 9.75rem;
+    padding: 1rem 1.125rem;
+    border-radius: 0.75rem;
+    /* What is behind it is blurred already: a second blur would only cost frames
+       while the ring turns. */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(180deg, rgb(20 20 23 / 0.96), rgb(14 14 16 / 0.98));
+    visibility: hidden;
+    pointer-events: auto;
+    outline: none;
+    animation: tour-in 0.35s ease-out;
+}
+
+.tour-words {
+    animation: tour-words-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tour-words h3 {
+    height: 1.5rem;
+    padding-right: 2rem;
+    overflow: hidden;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+    color: #fff;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tour-text {
+    display: -webkit-box;
+    height: 2.5rem;
+    margin-top: 0.25rem;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-white-50);
+}
+
+.tour-check {
+    position: absolute;
+    top: 1rem;
+    right: 1.125rem;
+    display: grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    border-radius: 9999px;
+    background: var(--color-white-50);
+    color: #000;
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 0.2s ease-out, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tour-check[data-on="true"] {
+    opacity: 1;
+    transform: none;
+}
+
+.tour-foot {
+    position: absolute;
+    inset: auto 1.125rem 1rem;
+    display: flex;
+    height: 2.5rem;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.tour-steps {
+    display: flex;
+    margin-right: auto;
+    gap: 0.375rem;
+}
+
+.tour-steps i {
+    width: 1rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: var(--color-white-50);
+    opacity: 0.3;
+    transition: opacity 0.3s;
+}
+
+.tour-steps i[data-on="true"] {
+    opacity: 1;
+}
+
+.tour-skip,
+.tour-next {
+    height: 100%;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.3s;
+}
+
+.tour-skip {
+    padding: 0 0.75rem;
+    color: var(--color-blue-50);
+}
+
+.tour-next {
+    min-width: 6.25rem;
+    padding: 0 1rem;
+    color: var(--color-white-50);
+}
+
+:is(.tour-skip, .tour-next):hover {
+    color: #fff;
+}
+
+:is(.tour-skip, .tour-next):focus-visible {
+    outline: 2px solid var(--color-white-50);
+    outline-offset: 2px;
+}
+
+@keyframes tour-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes tour-words-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes tour-breathe {
+    from {
+        opacity: 0.8;
+        transform: none;
+    }
+    to {
+        opacity: 0;
+        transform: scale(1.04);
+    }
+}
+
+/* One pass of it would end on a ring that has just faded: leave the rim alone. */
+.reduce-motion .tour-frame[data-main="true"]::after {
+    display: none;
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 
 import OrbitCard from "./OrbitCard";
 import OrbitControls from "./OrbitControls";
+import OrbitTour, { OrbitHelp } from "./OrbitTour";
 import ProjectCaption from "./ProjectCaption";
 import TechFloaters from "./TechFloaters";
 import {
@@ -10,11 +11,12 @@ import {
 } from "./orbitMath";
 import {
     CLOSE, ORBIT_CAM, RING_RADIUS, STILL_H, STILL_W, WIDE, WORDPOSE, WORD_BAND, WORD_ROLLS, WORD_WIDTH,
-    holeRadius, lensSpread, orbitFrame, orbitPose, stillScale, wordSlug, type StillPose,
+    cardUnit, holeRadius, lensSpread, orbitFrame, orbitPose, stillScale, wordSlug, type StillPose,
 } from "./phoneStageMath";
 import { currentWord, emWidth, fillFlyWord, poseFlyWord, pullAngle } from "./stageWord";
-import type { OrbitStrings, Project, ShowcaseStrings } from "./types";
+import type { OrbitStrings, OrbitTourStrings, Project, ShowcaseStrings } from "./types";
 import { useRingDrag } from "./useRingDrag";
+import { useTour } from "../tour/useTour";
 
 /** Scroll spent on each part, in screen heights. Shorter than the desktop's:
  *  this one is scrolled with a thumb. */
@@ -54,6 +56,7 @@ type PhoneStageProps = {
     modalOpen: boolean;
     t: OrbitStrings;
     showcase: ShowcaseStrings;
+    tourStrings: OrbitTourStrings;
     /** The scroll hint, and the folder of this language's word stills. */
     phone: { hint: string; words: string };
     /** The headline slider's words: each has its own lensed stills. */
@@ -90,7 +93,7 @@ const mixPose = (a: OrbitCamera, b: OrbitCamera, t: number): OrbitCamera => ({
  * the beats nor re-lays the track out. The loop sleeps whenever nothing moves.
  */
 const PhoneStage = ({
-    children, projects, initialIndex, onIndexChange, onOpen, modalOpen, t, showcase, phone, sliderWords,
+    children, projects, initialIndex, onIndexChange, onOpen, modalOpen, t, showcase, tourStrings, phone, sliderWords,
 }: PhoneStageProps) => {
     const n = projects.length;
     const total = 1 + INTRO + STEP * (n - 1) + TAIL;
@@ -117,6 +120,9 @@ const PhoneStage = ({
     const [active, setActive] = useState(clamp(initialIndex, 0, n - 1));
     /** The front card is at rest and on screen: what TechFloaters waits for. */
     const [settled, setSettled] = useState(false);
+    /** Projects the visitor has turned to, for the guided tour. */
+    const [turns, setTurns] = useState(0);
+    const tour = useTour("orbit", { ready: settled && !modalOpen, known: modalOpen });
     const [loadCards, setLoadCards] = useState(false);
     useEffect(() => {
         const load = () => setLoadCards(true);
@@ -151,7 +157,9 @@ const PhoneStage = ({
         });
     }, []);
 
-    const goTo = useCallback((index: number) => {
+    /** `demo`: it is the guided tour turning the ring, not the visitor. */
+    const goTo = useCallback((index: number, demo = false) => {
+        if (!demo) setTurns((count) => count + 1);
         const m = motion.current;
         const from = m.pos ?? 0;
         let turn = mod(index - from, n);
@@ -168,17 +176,18 @@ const PhoneStage = ({
         goTo(mod(heading + by, n));
     }, [goTo, n]);
 
-    useRingDrag(ringRef, {
+    const drag = {
         stepPx: () => window.innerWidth * 0.55,
         onStart: () => {
             motion.current.dragFrom = motion.current.pos ?? 0;
         },
-        onMove: (turned) => {
+        onMove: (turned: number) => {
             motion.current.dragTo = motion.current.dragFrom + turned;
             wakeRef.current();
         },
-        onEnd: (turned) => goTo(mod(Math.round(motion.current.dragFrom + turned), n)),
-    });
+        onEnd: (turned: number, demo = false) => goTo(mod(Math.round(motion.current.dragFrom + turned), n), demo),
+    };
+    useRingDrag(ringRef, drag);
 
     useEffect(() => {
         if (modalOpen) return undefined;
@@ -630,7 +639,7 @@ const PhoneStage = ({
                         <TechFloaters technologies={frontProject.technologies ?? []} visible={settled} compact />
                     </div>
                     <div ref={hudRef} className="orbit-hud">
-                        <div aria-live="polite">
+                        <div aria-live={tour.open ? "off" : "polite"}>
                             <ProjectCaption
                                 key={frontProject.id}
                                 project={frontProject}
@@ -639,10 +648,29 @@ const PhoneStage = ({
                                 className="orbit-caption"
                             />
                         </div>
-                        <OrbitControls projects={projects} active={active} onGo={goTo} onStep={step} t={t} />
+                        <OrbitControls projects={projects} active={active} onGo={(index) => goTo(index)} onStep={step} t={t} />
                     </div>
-                    <a href="/#counter" className="orbit-skip">{t.skip}</a>
+                    <div className="orbit-links">
+                        <a href="/#counter" className="orbit-skip">{t.skip}</a>
+                        <OrbitHelp onClick={tour.start} label={tourStrings.help} />
+                    </div>
                 </div>
+                {tour.open && (
+                    <OrbitTour
+                        slotRef={slotRef}
+                        unit={() => cardUnit(window.innerWidth, window.innerHeight)}
+                        below={0.54}
+                        isPhone={frontProject.category === "mobile"}
+                        hasTileNames={false}
+                        drag={{ px: drag.stepPx, start: drag.onStart, move: drag.onMove, end: (turned) => drag.onEnd(turned, true) }}
+                        onStep={step}
+                        onTile={() => {}}
+                        turns={turns}
+                        inspected={0}
+                        onClose={tour.close}
+                        t={tourStrings}
+                    />
+                )}
 
                 <span className="hero-progress" aria-hidden="true"><span ref={barRef} /></span>
             </div>
